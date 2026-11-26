@@ -4,6 +4,7 @@ import { RepoHistory } from "./RepoHistory"
 import { useActiveReviews } from "../activeReviews"
 import { PRRow } from "./PRRow"
 import { PRStateFilter } from "./PRStateFilter"
+import { RefreshButton } from "./RefreshButton"
 
 type Props = {
   owner: string
@@ -36,6 +37,7 @@ export function PRList(props: Props) {
         <section class="recent-pr-panel">
           <div class="dashboard-head">
             <h1>{props.owner}/{props.repo}</h1>
+            <RefreshButton refreshing={prs.isFetching} onRefresh={() => { void prs.refetch() }} />
             <PRStateFilter state={state()} onChange={setState} />
           </div>
           <div class="dashboard-scroll">

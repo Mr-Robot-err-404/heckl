@@ -55,9 +55,7 @@ export function RecentPRPanel() {
     <section class="recent-pr-panel">
       <div class="dashboard-head recent-pr-head">
         <h1>recent pull requests</h1>
-        <Show when={rows().length > 0}>
-          <span class="muted">{rows().length}</span>
-        </Show>
+        <RefreshButton refreshing={recent.isFetching} onRefresh={() => { void recent.refetch() }} />
         <PRStateFilter state={state()} onChange={setState} />
         <details class="recent-pr-filter">
           <summary class="topbar-btn icon-btn" title="filter pull requests" aria-label="filter pull requests">
@@ -159,3 +157,4 @@ export function RecentPRPanel() {
     </section>
   )
 }
+import { RefreshButton } from "./RefreshButton"
