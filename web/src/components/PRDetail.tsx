@@ -90,6 +90,8 @@ export function PRDetail(props: Props) {
     () => props.repo,
     () => props.prNumber,
   );
+  const opencodeSessionPath = () =>
+    review.review()?.agents.find((agent) => agent.name === "heckl")?.opencodeSessionPath;
   const [filesMounted, setFilesMounted] = createSignal(false);
   const [diffFullscreen, setDiffFullscreen] = createSignal(false);
   const [sideTab, setSideTab] = createSignal<"files" | "review">("files");
@@ -295,10 +297,10 @@ export function PRDetail(props: Props) {
             <span class="brand-mark is-github" />
           </a>
 
-          <Show when={review.review()?.opencodeSessionPath}>
+          <Show when={opencodeSessionPath()}>
             <a
               class="pr-github-link"
-              href={opencodeUrl(review.review()?.opencodeSessionPath)}
+              href={opencodeUrl(opencodeSessionPath())}
               target="_blank"
               rel="noreferrer"
               title="continue in opencode"
