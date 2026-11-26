@@ -540,19 +540,6 @@ button.topbar-config:hover { background: none; color: var(--text); }
 
 .repo-select:focus { border-color: var(--green); }
 
-.refresh-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  background: none;
-  border: 0;
-  padding: 4px;
-  color: var(--subtext1);
-  cursor: pointer;
-}
-.refresh-btn:hover { color: var(--text); }
-.refresh-btn:disabled { opacity: 0.5; cursor: default; }
-
 .topbar-btn {
   background: var(--surface0);
   border: 1px solid var(--surface2);

@@ -6,7 +6,7 @@ type Props = {
 export function RefreshButton(props: Props) {
   return (
     <button
-      class="refresh-btn"
+      class="topbar-btn icon-btn"
       title="refresh pull requests"
       aria-label="refresh pull requests"
       disabled={props.refreshing}
