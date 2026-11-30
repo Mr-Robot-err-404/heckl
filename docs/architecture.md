@@ -66,12 +66,16 @@ post comments as you. `0.0.0.0:7331` to expose it, or put a proxy in front.
 
 ## Agents
 
-`internal/bundle` embeds `agents/*.md` and `plugins/heckl.ts`. `setup` writes
-any file missing from `project_dir/.opencode/` and **never overwrites**, so
-edits survive upgrades. Deleting a file and re-running setup restores the
-shipped version. New agents in a later release appear because they are absent.
-
-The cost is deliberate: an edited agent never receives prompt improvements.
+`internal/bundle` embeds `agents/*.md` and `plugins/heckl.ts`. `setup` installs
+missing files and updates changed files in `project_dir/.opencode/`. Before
+replacing a file, it saves its previous contents under
+`.opencode/heckl-backups/{sha256}/{relative-path}`. Identical files are left alone.
+Startup checks installed contents against the embedded bundle and refuses stale
+or modified files with instructions to run setup and restart OpenCode. This
+prevents old system prompts from contradicting the current review tool protocol.
+Keep custom review instructions in the agent settings rather than editing the
+managed bundle. Setup prints backup paths and a restart reminder when it writes
+files; already loaded OpenCode agents and plugins require a server restart.
 
 `project_dir` defaults to `~/.local/share/heckl`. Every session explicitly uses
 this location, including when connecting to an already running server. V2

@@ -192,8 +192,14 @@ func setupAgents(cfg *config.Config) {
 		fmt.Printf("%s wrote %d file(s) to %s\n", out.Paint(term.Green, "ok"), len(res.Written), out.Paint(term.Grey, dir))
 	}
 	if len(res.Kept) > 0 {
-		fmt.Printf("%s kept %d existing file(s) - your edits are never overwritten\n",
+		fmt.Printf("%s kept %d unchanged file(s)\n",
 			out.Paint(term.Green, "ok"), len(res.Kept))
+	}
+	for _, backup := range res.BackedUp {
+		fmt.Printf("%s backed up previous file to %s\n", out.Paint(term.Grey, "note"), backup)
+	}
+	if len(res.Written) > 0 {
+		fmt.Printf("%s restart the OpenCode server to reload agents and plugins before starting new reviews\n", out.Paint(term.Yellow, "note"))
 	}
 	fmt.Println()
 }

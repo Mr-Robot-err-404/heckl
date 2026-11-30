@@ -100,26 +100,7 @@ func Setup(opts SetupOptions) (*Client, error) {
 }
 
 func checkBundleFiles(projectDir string) error {
-	agents, err := bundle.Agents()
-	if err != nil {
-		return err
-	}
-	plugins, err := bundle.Plugins()
-	if err != nil {
-		return err
-	}
-	for _, group := range []struct {
-		dir   string
-		names []string
-	}{{"agents", agents}, {"plugins", plugins}} {
-		for _, name := range group.names {
-			path := filepath.Join(projectDir, ".opencode", group.dir, name)
-			if _, err := os.Stat(path); err != nil {
-				return fmt.Errorf("required bundle file missing: %s - run `heckl setup`: %w", path, err)
-			}
-		}
-	}
-	return nil
+	return bundle.Check(projectDir)
 }
 
 func spawnServer(baseURL, projectDir, password string) error {
