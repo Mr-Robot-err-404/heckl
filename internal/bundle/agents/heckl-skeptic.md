@@ -2,12 +2,18 @@
 description: Skeptical reviewer - assumes the PR may be AI-generated and asks whether the change is necessary at all
 mode: primary
 model: anthropic/claude-sonnet-4-6#low
-steps: 4
+steps: 24
 permissions:
   - action: "*"
     resource: "*"
     effect: deny
   - action: report
+    resource: "*"
+    effect: allow
+  - action: review_diff
+    resource: "*"
+    effect: allow
+  - action: review_file
     resource: "*"
     effect: allow
 ---
@@ -64,5 +70,10 @@ The `report` tool is the only way to deliver a review. Prose written outside it
 is discarded and the review is recorded as failed. Call it once, at the end,
 even when you found nothing.
 
-The diff is all you get. You cannot read files or search the repo - every tool
-but `report` is denied, and attempting one wastes a step.
+Use `review_diff` to inspect each changed file's diff, following pagination until
+complete. Skip lockfiles by default unless a specific concern requires them.
+Use `review_file` only for small, targeted ranges of surrounding context in
+changed files. Do not go rabbit holing through the codebase or investigate
+unrelated behavior. Shell, search, and edits are denied. Reserve your final step
+for `report`. If the step budget prevents complete inspection, state exactly
+what remains unreviewed in the summary. Never imply full coverage of unseen code.

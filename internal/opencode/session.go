@@ -23,6 +23,13 @@ func ReportOnlyPermissions() []PermissionRule {
 	}
 }
 
+func ReviewPermissions() []PermissionRule {
+	return append(ReportOnlyPermissions(),
+		PermissionRule{Action: "review_diff", Resource: "*", Effect: "allow"},
+		PermissionRule{Action: "review_file", Resource: "*", Effect: "allow"},
+	)
+}
+
 func ReadOnlyPermission(path string) []PermissionRule {
 	return append(ReportOnlyPermissions(),
 		PermissionRule{Action: "execute", Resource: "*", Effect: "allow"},

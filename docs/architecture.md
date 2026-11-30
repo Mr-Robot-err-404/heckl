@@ -139,11 +139,24 @@ Each stage broadcasts on entry and exit. `finish(err)` closes any stage still
 
 **Structured output comes from a tool call.** `plugins/heckl.ts` registers
 `report`, called once as the agent's final action. Session permissions deny all
-actions except `report`, independently of existing agent files or global tools.
+actions except `report`, `review_diff`, and `review_file`, independently of
+existing agent files or global tools. The read tools accept only exact paths
+from the PR's changed-file list. Shell, search, and edits remain denied.
 The tool is exposed directly with Code Mode disabled, so its input is persisted
 on the report call rather than hidden inside an `execute` invocation.
 `reviewer.go` reads `state.input` from a completed report call. A completed
 `report` call defines success, not the absence of an error.
+
+The initial prompt contains changed-file paths and added/deleted line counts,
+not the patch. Full per-file patches live in session metadata (`hecklFiles`),
+outside model context, and `review_diff` returns them on demand. `review_file`
+reads a changed file at the captured head SHA via a fixed `git show` invocation,
+not arbitrary shell commands or mutable worktree contents. Both tools return
+at most 12,000 characters per call with explicit continuation offsets and a
+starting line number. Lockfiles are marked skipped by default but remain
+accessible. Agents must inspect non-skipped changes, avoid unrelated exploration,
+and disclose any incomplete coverage. Bundled agents have a 24-step budget,
+including the final report. This bounds turns, not total provider spend.
 
 The agent and optional model override are selected when creating the session.
 Custom reviewer instructions are stored in session metadata as `hecklSystem`;
@@ -182,8 +195,8 @@ links are absolute and stored twice, so a moved data dir silently re-clones.
 ### Reaping
 
 A worktree has two consumers: the review lifecycle and a tmux session with nvim
-open in it. Review agents currently receive only the diff and cannot read the
-worktree. Diff rendering and blob expansion read the **clone**, and review results are
+open in it. Review agents use the worktree's Git repository to read changed-file
+blobs at the reviewed commit. Diff rendering and blob expansion read the **clone**, and review results are
 rows in sqlite, so neither keeps a worktree alive. Once the review finishes and
 no session points at it, the directory is dead weight.
 

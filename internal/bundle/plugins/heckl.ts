@@ -1,4 +1,33 @@
 import type { Plugin } from "@opencode/plugin"
+import { execFile } from "node:child_process"
+import { promisify } from "node:util"
+
+const run = promisify(execFile)
+
+type ReviewFile = { path: string; diff: string }
+
+function page(text: string, offset: number, limit: number) {
+  if (offset > text.length) throw new Error(`Offset exceeds content length (${text.length}).`)
+  const end = Math.min(offset + limit, text.length)
+  return JSON.stringify({
+    content: text.slice(offset, end),
+    offset,
+    nextOffset: end < text.length ? end : null,
+    totalCharacters: text.length,
+    startLine: text.slice(0, offset).split("\n").length,
+  })
+}
+
+const readInput = {
+  type: "object",
+  properties: {
+    file: { type: "string", description: "Exact changed-file path from the initial prompt." },
+    offset: { type: "integer", minimum: 0, description: "Zero-based character offset. Default 0. Continue with nextOffset." },
+    limit: { type: "integer", minimum: 1, maximum: 12000, description: "Maximum characters returned. Default 12000." },
+  },
+  required: ["file"],
+  additionalProperties: false,
+}
 
 const concern = {
   type: "object",
@@ -65,6 +94,42 @@ export default {
   async setup(ctx) {
     await ctx.tool.transform((editor) => {
       editor.add(report)
+      for (const kind of ["diff", "file"] as const) {
+        editor.add({
+          name: `review_${kind}`,
+          options: { codemode: false },
+          description: kind === "diff"
+            ? "Read a changed file's complete PR diff in pages. Follow nextOffset until null. Lockfiles are available but skipped by default."
+            : "Read targeted context from a changed file at the reviewed commit, in pages. Deleted files have no head content; use review_diff instead. No access to unchanged files.",
+          input: readInput,
+          async execute(input, context) {
+            const args = input as { file: string; offset?: number; limit?: number }
+            const offset = args.offset ?? 0
+            const limit = args.limit ?? 12000
+            if (!Number.isSafeInteger(offset) || offset < 0 || !Number.isSafeInteger(limit) || limit < 1 || limit > 12000) {
+              throw new Error("Use a non-negative integer offset and a limit between 1 and 12000.")
+            }
+            const session = await ctx.session.get({ sessionID: context.sessionID })
+            const files = session.metadata?.hecklFiles as ReviewFile[] | undefined
+            const file = Array.isArray(files) ? files.find((file) => file.path === args.file) : undefined
+            if (!file) throw new Error("Only files changed in this PR are available. Use an exact path from the initial prompt.")
+            if (kind === "diff") return { content: page(file.diff, offset, limit) }
+            const directory = session.metadata?.hecklCheckout
+            const head = session.metadata?.hecklHead
+            if (typeof directory !== "string" || !directory || typeof head !== "string" || !/^[a-f0-9]{40,64}$/i.test(head)) {
+              throw new Error("Changed-file context is unavailable for this review. Use review_diff.")
+            }
+            const result = await run("git", ["--no-pager", "show", `${head}:${file.path}`], {
+              cwd: directory,
+              encoding: "utf8",
+              maxBuffer: 64 * 1024 * 1024,
+              signal: context.signal,
+            })
+            if (result.stdout.includes("\0")) throw new Error("Binary file content is not available as text. Use review_diff.")
+            return { content: page(result.stdout, offset, limit) }
+          },
+        })
+      }
     })
     await ctx.session.hook("context", async (event) => {
       const session = await ctx.session.get({ sessionID: event.sessionID })
