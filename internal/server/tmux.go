@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"log/slog"
@@ -222,22 +223,45 @@ func (s *Server) handleTmuxSession(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	pr, err := s.gh.GetPR(r.Context(), owner, repo, number)
-	if err != nil {
-		jsonError(w, err.Error(), http.StatusBadGateway)
+	if strings.TrimSpace(s.cfg.Tmux.Prepare[owner+"/"+repo]) != "" {
+		name := tmux.SessionName(fmt.Sprintf("%s/%s/%d", owner, repo, number))
+		workflow := s.startTmuxWorkflow(owner, repo, number, body.Picks, s.attachCommand(r, name))
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusAccepted)
+		jsonOK(w, map[string]any{"workflow": workflow.snapshot()})
 		return
 	}
-
-	worktree, err := s.checkout.Worktree(r.Context(), owner, repo, number, pr.HeadSHA())
+	result, err := s.createTmuxSession(r.Context(), owner, repo, number, body.Picks, nil)
 	if err != nil {
-		slog.Error("tmux: checkout failed", "owner", owner, "repo", repo, "pr", number, "err", err)
 		jsonError(w, err.Error(), http.StatusInternalServerError)
 		return
+	}
+	result.Attach = s.attachCommand(r, result.Session)
+	jsonOK(w, result)
+}
+
+func (s *Server) createTmuxSession(ctx context.Context, owner, repo string, number int, picks []tmuxPick, workflow *tmuxWorkflow) (*tmuxSessionResponse, error) {
+	stage := func(name string) {
+		if workflow != nil {
+			workflow.stage(name)
+		}
+	}
+	stage("fetch")
+	pr, err := s.gh.GetPR(ctx, owner, repo, number)
+	if err != nil {
+		return nil, err
+	}
+
+	stage("checkout")
+	worktree, err := s.checkout.Worktree(ctx, owner, repo, number, pr.HeadSHA())
+	if err != nil {
+		slog.Error("tmux: checkout failed", "owner", owner, "repo", repo, "pr", number, "err", err)
+		return nil, err
 	}
 
 	var windows []tmux.Window
 	var opened, skipped []string
-	for _, p := range body.Picks {
+	for _, p := range picks {
 		path := filepath.Clean(strings.TrimPrefix(p.File, "/"))
 		if path == "." || strings.HasPrefix(path, "..") {
 			skipped = append(skipped, p.File)
@@ -251,29 +275,31 @@ func (s *Server) handleTmuxSession(w http.ResponseWriter, r *http.Request) {
 		opened = append(opened, path)
 	}
 	if len(windows) == 0 {
-		jsonError(w, "none of the selected files exist at this commit", http.StatusUnprocessableEntity)
-		return
+		return nil, fmt.Errorf("none of the selected files exist at this commit")
 	}
-	if err := s.tmux.Prepare(r.Context(), worktree, s.cfg.Tmux.Prepare[owner+"/"+repo]); err != nil {
+	stage("setup")
+	var output func(string)
+	if workflow != nil {
+		output = workflow.output
+	}
+	if err := s.tmux.Prepare(ctx, worktree, s.cfg.Tmux.Prepare[owner+"/"+repo], output); err != nil {
 		slog.Error("tmux: editor preparation failed", "owner", owner, "repo", repo, "err", err)
-		jsonError(w, err.Error(), http.StatusInternalServerError)
-		return
+		return nil, err
 	}
 
+	stage("tmux")
 	name := tmux.SessionName(fmt.Sprintf("%s/%s/%d", owner, repo, number))
-	if s.tmux.HasSession(r.Context(), name) {
-		if err := s.tmux.KillSession(r.Context(), name); err != nil {
-			jsonError(w, err.Error(), http.StatusInternalServerError)
-			return
+	if s.tmux.HasSession(ctx, name) {
+		if err := s.tmux.KillSession(ctx, name); err != nil {
+			return nil, err
 		}
 	}
-	if err := s.tmux.CreateSession(r.Context(), name, worktree, windows); err != nil {
+	if err := s.tmux.CreateSession(ctx, name, worktree, windows); err != nil {
 		slog.Error("tmux: create session failed", "session", name, "err", err)
-		jsonError(w, err.Error(), http.StatusInternalServerError)
-		return
+		return nil, err
 	}
 
-	if err := s.store.SaveTmuxSession(r.Context(), store.NewTmuxSession{
+	if err := s.store.SaveTmuxSession(ctx, store.NewTmuxSession{
 		Owner:    owner,
 		Repo:     repo,
 		PRNumber: number,
@@ -286,10 +312,9 @@ func (s *Server) handleTmuxSession(w http.ResponseWriter, r *http.Request) {
 	}
 
 	slog.Info("tmux session created", "session", name, "windows", len(windows), "skipped", len(skipped))
-	jsonOK(w, tmuxSessionResponse{
+	return &tmuxSessionResponse{
 		Session: name,
-		Attach:  s.attachCommand(r, name),
 		Opened:  opened,
 		Skipped: skipped,
-	})
+	}, nil
 }

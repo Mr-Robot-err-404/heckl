@@ -208,6 +208,15 @@ export type TmuxSession = {
   skipped?: string[]
 }
 
+export type TmuxWorkflow = {
+  id: string
+  status: "running" | "ready" | "error"
+  steps: { name: "fetch" | "checkout" | "setup" | "tmux"; status: "pending" | "running" | "done" | "error" }[]
+  output: string
+  error?: string
+  result?: TmuxSession
+}
+
 export type TmuxLiveSession = {
   session: string
   attach: string

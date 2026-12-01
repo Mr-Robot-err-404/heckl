@@ -1,6 +1,6 @@
-import { createSignal, For, Show } from "solid-js"
+import { createEffect, createSignal, For, Show } from "solid-js"
 import { copyText, COPIED_MS } from "../clipboard"
-import type { TmuxLiveSession, TmuxPick } from "../types"
+import type { TmuxLiveSession, TmuxPick, TmuxWorkflow } from "../types"
 import { CheckIcon, ClipboardIcon, CloseIcon } from "./icons"
 
 type Props = {
@@ -8,12 +8,23 @@ type Props = {
   live: TmuxLiveSession | null
   busy: boolean
   error: string
+  repo: string
+  workflow: TmuxWorkflow | null
+  connected: boolean
   onRemove: (file: string) => void
   onConfirm: () => void
   onClose: () => void
 }
 
 export function TmuxModal(props: Props) {
+  let output: HTMLPreElement | undefined
+  const labels = { fetch: "fetch PR", checkout: "checkout files", setup: "prepare dependencies and types", tmux: "create tmux tabs" }
+  createEffect(() => {
+    props.workflow?.output
+    queueMicrotask(() => {
+      if (output) output.scrollTop = output.scrollHeight
+    })
+  })
   return (
     <div class="modal-backdrop" onClick={props.onClose}>
       <div class="modal tmux-modal" onClick={(e) => e.stopPropagation()}>
@@ -25,6 +36,36 @@ export function TmuxModal(props: Props) {
         </div>
 
         <div class="modal-body">
+          <Show when={props.workflow}>
+            {(workflow) => (
+              <section class="tmux-section">
+                <h4 class="tmux-section-title">repo setup · {props.repo}</h4>
+                <div role="status" aria-live="polite" class="muted">
+                  {workflow().status === "running" ? "setting up your editor - you can close this and keep browsing" : workflow().status === "ready" ? "setup complete" : "setup failed - fix the error and retry"}
+                </div>
+                <Show when={workflow().status === "running" && !props.connected}>
+                  <div class="muted">reconnecting to live updates...</div>
+                </Show>
+                <div class="tmux-workflow-steps">
+                  <For each={workflow().steps}>
+                    {(step) => (
+                      <div class={`review-stage ${step.status}`}>
+                        <span class="review-stage-dot" />
+                        <span class="review-stage-name">{labels[step.name]}</span>
+                        <span class="muted">{step.status}</span>
+                      </div>
+                    )}
+                  </For>
+                </div>
+                <Show when={workflow().output}>
+                  <pre class="tmux-workflow-output" ref={output} tabindex="0" aria-label="setup command output">{workflow().output.replace(/\u001b\[[0-?]*[ -/]*[@-~]/g, "")}</pre>
+                </Show>
+                <Show when={workflow().error}>
+                  <div class="review-error">{workflow().error}</div>
+                </Show>
+              </section>
+            )}
+          </Show>
           <Show when={props.error}>
             <div class="review-error">{props.error}</div>
           </Show>
@@ -33,7 +74,7 @@ export function TmuxModal(props: Props) {
             {(live) => (
               <section class="tmux-section">
                 <h4 class="tmux-section-title">
-                  active session
+                  session ready
                   <span class="muted"> · {live.windows} window(s)</span>
                 </h4>
                 <CommandBlock command={live.attach} />
@@ -74,6 +115,9 @@ export function TmuxModal(props: Props) {
         </div>
 
         <div class="modal-foot">
+          <Show when={props.workflow?.status === "running"}>
+            <button class="topbar-btn" onClick={props.onClose}>keep browsing</button>
+          </Show>
           <button
             class="review-run"
             disabled={props.picks.length === 0 || props.busy}

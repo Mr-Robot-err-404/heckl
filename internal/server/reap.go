@@ -17,6 +17,13 @@ const reapTimeout = 2 * time.Minute
 
 func (s *Server) pinnedPRs(ctx context.Context) map[string]bool {
 	pinned := map[string]bool{}
+	s.workflowMu.Lock()
+	for key, flow := range s.workflows {
+		if flow.snapshot().Status == "running" {
+			pinned[key] = true
+		}
+	}
+	s.workflowMu.Unlock()
 
 	for _, review := range s.orchestrator.Active() {
 		pinned[orchestrator.PRKey(review.Owner, review.Repo, review.PRNumber)] = true
@@ -49,6 +56,9 @@ func (s *Server) sessionAlive(ctx context.Context, ref store.TmuxRef) bool {
 }
 
 func (s *Server) reviewing(owner, repo string, prNumber int) bool {
+	if s.tmuxWorkflowRunning(owner, repo, prNumber) {
+		return true
+	}
 	key := orchestrator.PRKey(owner, repo, prNumber)
 	for _, review := range s.orchestrator.Active() {
 		if orchestrator.PRKey(review.Owner, review.Repo, review.PRNumber) == key {

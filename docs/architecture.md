@@ -331,7 +331,23 @@ A click in the diff records one pick per file. Sessions are named
 shell string. `tmux_sessions.worktree` is absolute.
 
 Optional trusted commands in `[tmux.prepare]`, keyed by `owner/repo`, prepare
-editor dependencies before any nvim windows open. These run via `sh -c` in the
+editor dependencies before any nvim windows open. Configured repos return a
+workflow immediately from the tmux POST (HTTP 202); work continues independently
+of the browser in a background goroutine, with a 20-minute overall timeout.
+Duplicate requests join the currently running workflow for that PR. Repos
+without a setup command retain normal synchronous tmux creation.
+
+The workflow tracks fetch, checkout, setup, and tmux stages. Setup stdout and
+stderr stream through `GET /api/tmux/{owner}/{repo}/{number}/workflow` as SSE
+snapshots, with a bounded 32 KB output tail. Each connection receives the current
+snapshot and subsequent updates. The tmux modal can be closed while work runs;
+the PR's tmux button shows preparation in progress and becomes live when ready.
+Returning to the PR reconnects to the latest workflow, including errors and the
+result. Workflow state is in memory and lasts until Heckl restarts. Running
+workflows pin their worktrees against cleanup, alongside active reviews and
+live tmux sessions. The existing session stays untouched until setup succeeds.
+
+Commands run via `sh -c` in the
 PR worktree with Heckl's environment, a 15-minute timeout, and no dev server.
 Preparation is serialized. A successful command is fingerprinted in the
 worktree's Git metadata as `heckl-editor-prepared`, so subsequent opens skip it,

@@ -18,6 +18,7 @@ import type {
   TmuxRef,
   TmuxRow,
   TmuxSession,
+  TmuxWorkflow,
 } from "./types"
 import { reconnectingEventStream } from "./eventStream"
 
@@ -163,7 +164,18 @@ export const api = {
     get: (owner: string, repo: string, number: number) =>
       get<TmuxLiveSession | null>(`/tmux/${owner}/${repo}/${number}`),
     open: (owner: string, repo: string, number: number, files: TmuxPick[]) =>
-      post<TmuxSession>(`/tmux/${owner}/${repo}/${number}`, { files }),
+      post<TmuxSession | { workflow: TmuxWorkflow }>(`/tmux/${owner}/${repo}/${number}`, { files }),
+    workflow: (
+      owner: string,
+      repo: string,
+      number: number,
+      state: (workflow: TmuxWorkflow | null) => void,
+      connected: (connected: boolean) => void,
+    ) => reconnectingEventStream(
+      `${BASE}/tmux/${owner}/${repo}/${number}/workflow`,
+      { workflow: (data) => state(JSON.parse(data) as TmuxWorkflow | null) },
+      connected,
+    ),
   },
   review: {
     start: (owner: string, repo: string, number: number, agents: string[]) =>

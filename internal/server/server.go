@@ -29,19 +29,24 @@ var allowedAssetProxyHosts = map[string]bool{
 }
 
 type Server struct {
-	gh           *github.Client
-	store        *store.Store
-	oc           *opencode.Client
-	orchestrator *orchestrator.Orchestrator
-	checkout     *checkout.Manager
-	tmux         *tmux.Tmux
-	cfg          *config.Config
-	mux          *http.ServeMux
+	gh              *github.Client
+	store           *store.Store
+	oc              *opencode.Client
+	orchestrator    *orchestrator.Orchestrator
+	checkout        *checkout.Manager
+	tmux            *tmux.Tmux
+	cfg             *config.Config
+	mux             *http.ServeMux
+	workflowMu      sync.Mutex
+	workflows       map[string]*tmuxWorkflow
+	workflowChanged chan struct{}
 }
 
 func New(gh *github.Client, store *store.Store, oc *opencode.Client, orc *orchestrator.Orchestrator, co *checkout.Manager, cfg *config.Config) *Server {
 	s := &Server{gh: gh, store: store, oc: oc, orchestrator: orc, checkout: co, tmux: tmux.Init(), cfg: cfg, mux: http.NewServeMux()}
 	s.routes()
+	s.workflows = make(map[string]*tmuxWorkflow)
+	s.workflowChanged = make(chan struct{})
 	return s
 }
 
@@ -150,6 +155,7 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("POST /api/tmux/cleanup", s.handleCleanupTmuxSessions)
 	s.mux.HandleFunc("GET /api/tmux/{owner}/{repo}/{number}", s.handleGetTmuxSession)
 	s.mux.HandleFunc("POST /api/tmux/{owner}/{repo}/{number}", s.handleTmuxSession)
+	s.mux.HandleFunc("GET /api/tmux/{owner}/{repo}/{number}/workflow", s.handleTmuxWorkflowStream)
 }
 
 type prResponse struct {

@@ -30,6 +30,7 @@ import type {
   ReviewerNote,
   Tab,
   TmuxPick,
+  TmuxWorkflow,
 } from "../types";
 
 type Props = {
@@ -105,6 +106,31 @@ export function PRDetail(props: Props) {
   const [picks, setPicks] = createStore<{ items: TmuxPick[] }>({ items: [] });
   const modal = useModal();
   const [tmuxBusy, setTmuxBusy] = createSignal(false);
+  const [tmuxWorkflow, setTmuxWorkflow] = createSignal<TmuxWorkflow | null>(null);
+  const [tmuxConnected, setTmuxConnected] = createSignal(false);
+  const tmuxPreparing = () => tmuxWorkflow()?.status === "running";
+  let completedWorkflow = "";
+  let submittedPicks: TmuxPick[] = [];
+
+  createEffect(() => {
+    setTmuxWorkflow(null);
+    setTmuxConnected(false);
+    completedWorkflow = "";
+    submittedPicks = [];
+    const stop = api.tmux.workflow(props.owner, props.repo, props.prNumber, setTmuxWorkflow, setTmuxConnected);
+    onCleanup(stop);
+  });
+
+  createEffect(() => {
+    const workflow = tmuxWorkflow();
+    if (workflow?.status !== "ready" || workflow.id === completedWorkflow) return;
+    completedWorkflow = workflow.id;
+    setPicks("items", (items) => items.filter((pick) => !submittedPicks.some((submitted) => submitted.file === pick.file && submitted.line === pick.line)));
+    submittedPicks = [];
+    void queryClient.invalidateQueries({
+      queryKey: tmuxSessionKey(props.owner, props.repo, props.prNumber),
+    });
+  });
   const [tmuxError, setTmuxError] = createSignal("");
 
   const tmuxSession = useTmuxSession(
@@ -115,6 +141,7 @@ export function PRDetail(props: Props) {
   const live = () => (tmuxSession.isSuccess ? (tmuxSession.data ?? null) : null);
 
   const tmuxBadge = () => {
+    if (tmuxPreparing()) return { kind: "preparing", count: 0 };
     if (picks.items.length > 0) return { kind: "picked", count: picks.items.length };
     if (live()) return { kind: "live", count: live()!.windows };
     return { kind: "", count: 0 };
@@ -146,16 +173,21 @@ export function PRDetail(props: Props) {
   };
 
   const confirmTmux = async () => {
-    if (picks.items.length === 0) return;
+    if (picks.items.length === 0 || tmuxBusy() || tmuxPreparing()) return;
     setTmuxBusy(true);
     setTmuxError("");
+    submittedPicks = picks.items.map((p) => ({ ...p }));
     try {
-      await api.tmux.open(
+      const result = await api.tmux.open(
         props.owner,
         props.repo,
         props.prNumber,
-        picks.items.map((p) => ({ ...p })),
+        submittedPicks,
       );
+      if ("workflow" in result) {
+        setTmuxWorkflow((current) => current?.id === result.workflow.id && current.status !== "running" ? current : result.workflow);
+        return;
+      }
       setPicks("items", []);
       await queryClient.invalidateQueries({
         queryKey: tmuxSessionKey(props.owner, props.repo, props.prNumber),
@@ -312,13 +344,13 @@ export function PRDetail(props: Props) {
 
           <button
             class={`tmux-btn ${tmuxBadge().kind}`}
-            title={live() ? "tmux session active" : "open selected lines in nvim"}
-            aria-label={live() ? "tmux session active" : "open selected lines in nvim"}
+            title={tmuxPreparing() ? "editor setup in progress" : live() ? "tmux session ready" : "open selected lines in nvim"}
+            aria-label={tmuxPreparing() ? "editor setup in progress" : live() ? "tmux session ready" : "open selected lines in nvim"}
             onClick={openTmuxModal}
           >
             <span class="brand-mark is-tmux" />
-            <span class="tmux-btn-count" classList={{ "is-empty": !tmuxBadge().count }}>
-              {tmuxBadge().count || ""}
+            <span class="tmux-btn-count" classList={{ "is-empty": !tmuxBadge().count && !tmuxPreparing() }}>
+              {tmuxPreparing() ? "..." : tmuxBadge().count || ""}
             </span>
           </button>
         </div>
@@ -449,7 +481,10 @@ export function PRDetail(props: Props) {
         <TmuxModal
           picks={picks.items}
           live={live()}
-          busy={tmuxBusy()}
+          busy={tmuxBusy() || tmuxPreparing()}
+          workflow={tmuxWorkflow()}
+          connected={tmuxConnected()}
+          repo={`${props.owner}/${props.repo} #${props.prNumber}`}
           error={tmuxError()}
           onRemove={removePick}
           onConfirm={confirmTmux}
