@@ -325,6 +325,14 @@ Three layers cover the rest:
 
 ## tmux
 
+The top-bar repo-config modal is read-only. `GET /api/repo-config` returns
+tracked repos plus any repos named in `[tmux.prepare]`, sorted by repo name,
+with their effective setup commands from the running configuration. The modal
+opens on the current repo where possible and uses a repo sidebar and a plain
+code block. It does not expose the rest of the server configuration, read script
+files, or execute commands. Changes remain local config edits followed by a
+Heckl restart.
+
 A click in the diff records one pick per file. Sessions are named
 `owner/repo/number`, sanitised, since tmux forbids `.` and `:`; targets use
 `=name` because matching is otherwise prefix-based. Commands are argv, never a

@@ -13,7 +13,8 @@ import {
 } from "../queries";
 import { useActiveReviews } from "../activeReviews";
 import { AgentConfigModal } from "./AgentConfigModal";
-import { BellIcon, BotIcon, PaletteIcon, TmuxIcon } from "./icons";
+import { BellIcon, BotIcon, PaletteIcon, RepoConfigIcon, TmuxIcon } from "./icons";
+import { RepoConfigModal } from "./RepoConfigModal";
 import { NotificationsModal } from "./NotificationsModal";
 import { ThemeModal } from "./ThemeModal";
 import { TmuxSessionsModal } from "./TmuxSessionsModal";
@@ -224,6 +225,15 @@ export function TopBar() {
       <div class="topbar-right">
         <button
           class="topbar-btn topbar-config"
+          title="repo config"
+          aria-label="repo config"
+          onMouseEnter={() => prefetch.repoConfig()}
+          onClick={() => modal.open("repo-config")}
+        >
+          <RepoConfigIcon />
+        </button>
+        <button
+          class="topbar-btn topbar-config"
           title="tmux sessions"
           aria-label="tmux sessions"
           onMouseEnter={() => prefetch.tmux()}
@@ -255,6 +265,9 @@ export function TopBar() {
       </div>
       <Show when={modal.isOpen("agents")}>
         <AgentConfigModal onClose={modal.close} />
+      </Show>
+      <Show when={modal.isOpen("repo-config")}>
+        <RepoConfigModal initialRepo={selectedKey()} onClose={modal.close} />
       </Show>
       <Show when={modal.isOpen("notifications")}>
         <NotificationsModal onClose={modal.close} />

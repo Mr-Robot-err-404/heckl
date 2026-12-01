@@ -216,3 +216,12 @@ export function TmuxIcon() {
     </svg>
   )
 }
+export function RepoConfigIcon() {
+  return (
+    <svg class="bot-icon" viewBox="0 0 24 24" aria-hidden="true">
+      <g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4 18V5a2 2 0 0 1 2-2h13v13H6a2 2 0 0 0 0 4h13v-4M8 7h7M8 11h4" />
+      </g>
+    </svg>
+  )
+}

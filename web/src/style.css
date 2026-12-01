@@ -2587,3 +2587,67 @@ button.topbar-prlist:disabled:hover { color: var(--overlay0); }
   font-size: 12px;
   color: var(--subtext0);
 }
+.repo-config-modal { width: min(900px, 94vw); }
+
+.repo-config-layout {
+  display: grid;
+  grid-template-columns: minmax(180px, 240px) minmax(0, 1fr);
+  height: 380px;
+  min-height: 0;
+  border-top: 1px solid var(--surface1);
+}
+
+.repo-config-sidebar {
+  overflow-y: auto;
+  padding: 12px 12px 0 0;
+  border-right: 1px solid var(--surface1);
+}
+
+.repo-config-item {
+  display: block;
+  width: 100%;
+  padding: 9px 10px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--subtext0);
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.repo-config-item:hover { background: var(--surface0); color: var(--text); }
+.repo-config-item.active { background: var(--surface1); color: var(--text); }
+
+.repo-config-content {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+  min-width: 0;
+  overflow-y: auto;
+  padding: 20px 0 0 20px;
+  font-size: 12px;
+}
+
+.repo-config-content h3 { font-size: 14px; overflow-wrap: anywhere; }
+.repo-config-content p { line-height: 1.6; }
+
+.repo-config-code {
+  width: 100%;
+  padding: 14px;
+  background: var(--base);
+  border: 1px solid var(--surface1);
+  border-radius: 4px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.7;
+}
+
+@media (max-width: 600px) {
+  .repo-config-layout { grid-template-columns: minmax(110px, 35%) minmax(0, 1fr); }
+  .repo-config-sidebar { padding-right: 8px; }
+  .repo-config-content { padding-left: 12px; }
+}

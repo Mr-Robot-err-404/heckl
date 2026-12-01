@@ -10,6 +10,7 @@ import type {
   RecentPRFilter,
   RecentPRPage,
   Repo,
+  RepoConfig,
   Review,
   ReviewHistoryPage,
   ReviewerThread,
@@ -74,6 +75,7 @@ export const api = {
     list: () => get<string[]>("/orgs"),
   },
   repos: {
+    config: () => get<RepoConfig[]>("/repo-config"),
     list: () => get<Repo[]>("/repos"),
     listByOwner: (owner: string) => get<Repo[]>(`/repos/${owner}`),
     add: (owner: string, name: string) => post<Repo>("/repos", { owner, name }),

@@ -26,6 +26,16 @@ export function useRepos() {
   }))
 }
 
+const repoConfigOptions = () => ({
+  queryKey: ["repo-config"],
+  queryFn: api.repos.config,
+  staleTime: 0,
+})
+
+export function useRepoConfig() {
+  return createQuery(repoConfigOptions)
+}
+
 export function useReposByOwner(owner: () => string) {
   return createQuery(() => ({
     queryKey: ["repos", owner()],
@@ -62,6 +72,7 @@ export function useAddRepo() {
       api.repos.add(owner, name),
     onSuccess: () => {
       client.invalidateQueries({ queryKey: ["repos"] })
+      client.invalidateQueries({ queryKey: ["repo-config"] })
       client.invalidateQueries({ queryKey: ["orgs"] })
       client.invalidateQueries({ queryKey: recentPRsKey })
     },
@@ -75,6 +86,7 @@ export function useRemoveRepo() {
       api.repos.remove(owner, name),
     onSuccess: () => {
       client.invalidateQueries({ queryKey: ["repos"] })
+      client.invalidateQueries({ queryKey: ["repo-config"] })
       client.invalidateQueries({ queryKey: ["orgs"] })
       client.invalidateQueries({ queryKey: recentPRsKey })
     },
@@ -312,6 +324,7 @@ export function usePrefetch() {
     diff: (owner: string, repo: string, number: number) =>
       run(diffOptions(owner, repo, number)),
     agentConfig: () => run(agentConfigOptions()),
+    repoConfig: () => run(repoConfigOptions()),
     historyPage: (page: number) => run(historyOptions(page)),
     recentPRs: () => run(recentPRsOptions()),
     tmux: () => run({ queryKey: tmuxListKey, queryFn: api.tmux.list, staleTime: 0 }),

@@ -124,6 +124,7 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("GET /api/opencode/session/{session}", s.handleOpencodeSession)
 	s.mux.HandleFunc("GET /api/orgs", s.handleListOrgs)
 	s.mux.HandleFunc("GET /api/repos", s.handleListRepos)
+	s.mux.HandleFunc("GET /api/repo-config", s.handleRepoConfig)
 	s.mux.HandleFunc("GET /api/repos/{owner}", s.handleListReposByOwner)
 	s.mux.HandleFunc("POST /api/repos", s.handleAddRepo)
 	s.mux.HandleFunc("DELETE /api/repos/{owner}/{name}", s.handleDeleteRepo)

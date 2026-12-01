@@ -281,3 +281,7 @@ export type DiffPrefetch = {
   base: DiffSide & { paths: string[] }
   head: DiffSide & { paths: string[] }
 }
+export type RepoConfig = {
+  repo: string
+  setupCommand: string
+}
