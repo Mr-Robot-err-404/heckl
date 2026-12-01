@@ -254,6 +254,11 @@ func (s *Server) handleTmuxSession(w http.ResponseWriter, r *http.Request) {
 		jsonError(w, "none of the selected files exist at this commit", http.StatusUnprocessableEntity)
 		return
 	}
+	if err := s.tmux.Prepare(r.Context(), worktree, s.cfg.Tmux.Prepare[owner+"/"+repo]); err != nil {
+		slog.Error("tmux: editor preparation failed", "owner", owner, "repo", repo, "err", err)
+		jsonError(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
 
 	name := tmux.SessionName(fmt.Sprintf("%s/%s/%d", owner, repo, number))
 	if s.tmux.HasSession(r.Context(), name) {

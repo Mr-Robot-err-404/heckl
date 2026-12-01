@@ -330,6 +330,37 @@ A click in the diff records one pick per file. Sessions are named
 `=name` because matching is otherwise prefix-based. Commands are argv, never a
 shell string. `tmux_sessions.worktree` is absolute.
 
+Optional trusted commands in `[tmux.prepare]`, keyed by `owner/repo`, prepare
+editor dependencies before any nvim windows open. These run via `sh -c` in the
+PR worktree with Heckl's environment, a 15-minute timeout, and no dev server.
+Preparation is serialized. A successful command is fingerprinted in the
+worktree's Git metadata as `heckl-editor-prepared`, so subsequent opens skip it,
+including across Heckl restarts. A new commit gets a new worktree; changing the
+command also invalidates preparation. Failures appear in the modal and leave
+any existing tmux session untouched. Remove the marker to force preparation
+again after manually removing dependencies or generated types.
+
+For Sensoteq, the local trusted configuration is:
+
+```toml
+[tmux.prepare]
+"Sensoteq/sensoteq" = "bash /home/schultz/toolbox/heckl/scripts/setup-sensoteq.sh"
+```
+
+The local script uses `/usr/bin/mise` with explicit Node, pnpm, and Go versions,
+checks that they are already installed, and disables automatic tool installation.
+It installs dependencies and builds shared workspace packages, including their
+exported declarations and declaration maps, excluding the branding package's
+showcase build. It does not start apps, databases, dev servers, or deployments.
+Install prerequisites manually with
+`mise install node@26.13.0 pnpm@10.33.4 go@1.27.1`.
+Private registry credentials must already be available in Heckl's environment.
+The script path is part of the configured command; after editing its contents,
+remove the preparation marker to rerun it for an already prepared worktree.
+Installation and
+package builds execute PR-controlled code; configure this only for trusted
+repos. Preparation settings are local configuration, never read from a PR.
+
 **tmux is the authority on liveness**, not the db: `GET` verifies with
 `has-session` and deletes stale rows.
 

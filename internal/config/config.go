@@ -41,9 +41,10 @@ type OpenCode struct {
 }
 
 type Tmux struct {
-	Enabled    bool   `toml:"enabled"`
-	Editor     string `toml:"editor"`
-	MaxWindows int    `toml:"max_windows"`
+	Enabled    bool              `toml:"enabled"`
+	Editor     string            `toml:"editor"`
+	MaxWindows int               `toml:"max_windows"`
+	Prepare    map[string]string `toml:"prepare"`
 }
 
 func Defaults() Config {

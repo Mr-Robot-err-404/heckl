@@ -3,6 +3,7 @@
 GO_BUILD = go build -o bin/heckl ./cmd/heckl
 
 vet:
+	bash -n scripts/setup-sensoteq.sh
 	go build ./...
 	go vet ./...
 	cd web && npx tsc -b

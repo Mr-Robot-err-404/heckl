@@ -7,9 +7,12 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 )
 
-type Tmux struct{}
+type Tmux struct {
+	prepareMu sync.Mutex
+}
 
 func Init() *Tmux { return &Tmux{} }
 

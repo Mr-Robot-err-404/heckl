@@ -79,7 +79,7 @@ export function TmuxModal(props: Props) {
             disabled={props.picks.length === 0 || props.busy}
             onClick={props.onConfirm}
           >
-            {props.busy ? "creating..." : props.live ? "replace session" : "create session"}
+            {props.busy ? "preparing editor..." : props.live ? "replace session" : "create session"}
           </button>
         </div>
       </div>

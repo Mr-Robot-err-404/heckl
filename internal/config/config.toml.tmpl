@@ -68,3 +68,7 @@ editor = "{{ .Tmux.Editor }}"
 
 # Upper bound on windows in one session, i.e. files per selection.
 max_windows = {{ .Tmux.MaxWindows }}
+
+[tmux.prepare]
+{{ range $repo, $command := .Tmux.Prepare }}{{ printf "%q" $repo }} = {{ printf "%q" $command }}
+{{ end }}
