@@ -337,6 +337,12 @@ of the browser in a background goroutine, with a 20-minute overall timeout.
 Duplicate requests join the currently running workflow for that PR. Repos
 without a setup command retain normal synchronous tmux creation.
 
+The modal's skip-setup option sends `skipSetup: true` and creates tmux directly,
+without dependency installation or package builds. It leaves existing worktree
+dependencies and preparation markers alone. A raw request is rejected while
+setup for the same PR is still running, avoiding concurrent changes to the same
+worktree. Completed workflow state is cleared when opening a raw session.
+
 The workflow tracks fetch, checkout, setup, and tmux stages. Setup stdout and
 stderr stream through `GET /api/tmux/{owner}/{repo}/{number}/workflow` as SSE
 snapshots, with a bounded 32 KB output tail. Each connection receives the current
@@ -355,6 +361,11 @@ including across Heckl restarts. A new commit gets a new worktree; changing the
 command also invalidates preparation. Failures appear in the modal and leave
 any existing tmux session untouched. Remove the marker to force preparation
 again after manually removing dependencies or generated types.
+
+Each PR/head worktree has its own dependencies and generated outputs. pnpm's
+shared package store and Go's module cache reuse downloads across worktrees,
+but the Sensoteq setup script does not share compiled package outputs across
+PRs. Successful preparation is reused only within the same worktree.
 
 For Sensoteq, the local trusted configuration is:
 

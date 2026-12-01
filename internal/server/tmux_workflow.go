@@ -92,7 +92,7 @@ func (s *Server) startTmuxWorkflow(owner, repo string, number int, picks []tmuxP
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Minute)
 		defer cancel()
-		result, err := s.createTmuxSession(ctx, owner, repo, number, picks, flow)
+		result, err := s.createTmuxSession(ctx, owner, repo, number, picks, s.cfg.Tmux.Prepare[owner+"/"+repo], flow)
 		flow.update(func(state *tmuxWorkflowState) {
 			state.Status = "ready"
 			if err != nil {
@@ -122,6 +122,21 @@ func (s *Server) tmuxWorkflowRunning(owner, repo string, number int) bool {
 	return flow != nil && flow.snapshot().Status == "running"
 }
 
+func (s *Server) clearTmuxWorkflow(owner, repo string, number int) bool {
+	s.workflowMu.Lock()
+	defer s.workflowMu.Unlock()
+	key := tmuxWorkflowKey(owner, repo, number)
+	if flow := s.workflows[key]; flow != nil {
+		if flow.snapshot().Status == "running" {
+			return false
+		}
+		delete(s.workflows, key)
+		close(s.workflowChanged)
+		s.workflowChanged = make(chan struct{})
+	}
+	return true
+}
+
 func (s *Server) handleTmuxWorkflowStream(w http.ResponseWriter, r *http.Request) {
 	owner, repo, number, ok := prPath(w, r)
 	if !ok {
@@ -138,6 +153,7 @@ func (s *Server) handleTmuxWorkflowStream(w http.ResponseWriter, r *http.Request
 		flow := s.workflows[tmuxWorkflowKey(owner, repo, number)]
 		started := s.workflowChanged
 		s.workflowMu.Unlock()
+		changed = nil
 		if flow != nil {
 			flow.mu.Lock()
 			changed = flow.changed

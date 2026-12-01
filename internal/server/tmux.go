@@ -208,7 +208,8 @@ func (s *Server) handleTmuxSession(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var body struct {
-		Picks []tmuxPick `json:"files"`
+		Picks     []tmuxPick `json:"files"`
+		SkipSetup bool       `json:"skipSetup"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		jsonError(w, "invalid body", http.StatusBadRequest)
@@ -223,7 +224,7 @@ func (s *Server) handleTmuxSession(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if strings.TrimSpace(s.cfg.Tmux.Prepare[owner+"/"+repo]) != "" {
+	if !body.SkipSetup && strings.TrimSpace(s.cfg.Tmux.Prepare[owner+"/"+repo]) != "" {
 		name := tmux.SessionName(fmt.Sprintf("%s/%s/%d", owner, repo, number))
 		workflow := s.startTmuxWorkflow(owner, repo, number, body.Picks, s.attachCommand(r, name))
 		w.Header().Set("Content-Type", "application/json")
@@ -231,7 +232,11 @@ func (s *Server) handleTmuxSession(w http.ResponseWriter, r *http.Request) {
 		jsonOK(w, map[string]any{"workflow": workflow.snapshot()})
 		return
 	}
-	result, err := s.createTmuxSession(r.Context(), owner, repo, number, body.Picks, nil)
+	if !s.clearTmuxWorkflow(owner, repo, number) {
+		jsonError(w, "repo setup is still running; wait for it to finish before creating a raw session", http.StatusConflict)
+		return
+	}
+	result, err := s.createTmuxSession(r.Context(), owner, repo, number, body.Picks, "", nil)
 	if err != nil {
 		jsonError(w, err.Error(), http.StatusInternalServerError)
 		return
@@ -240,7 +245,7 @@ func (s *Server) handleTmuxSession(w http.ResponseWriter, r *http.Request) {
 	jsonOK(w, result)
 }
 
-func (s *Server) createTmuxSession(ctx context.Context, owner, repo string, number int, picks []tmuxPick, workflow *tmuxWorkflow) (*tmuxSessionResponse, error) {
+func (s *Server) createTmuxSession(ctx context.Context, owner, repo string, number int, picks []tmuxPick, setupCommand string, workflow *tmuxWorkflow) (*tmuxSessionResponse, error) {
 	stage := func(name string) {
 		if workflow != nil {
 			workflow.stage(name)
@@ -282,7 +287,7 @@ func (s *Server) createTmuxSession(ctx context.Context, owner, repo string, numb
 	if workflow != nil {
 		output = workflow.output
 	}
-	if err := s.tmux.Prepare(ctx, worktree, s.cfg.Tmux.Prepare[owner+"/"+repo], output); err != nil {
+	if err := s.tmux.Prepare(ctx, worktree, setupCommand, output); err != nil {
 		slog.Error("tmux: editor preparation failed", "owner", owner, "repo", repo, "err", err)
 		return nil, err
 	}

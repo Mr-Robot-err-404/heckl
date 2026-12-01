@@ -172,7 +172,7 @@ export function PRDetail(props: Props) {
     modal.open("tmux");
   };
 
-  const confirmTmux = async () => {
+  const confirmTmux = async (skipSetup: boolean) => {
     if (picks.items.length === 0 || tmuxBusy() || tmuxPreparing()) return;
     setTmuxBusy(true);
     setTmuxError("");
@@ -183,6 +183,7 @@ export function PRDetail(props: Props) {
         props.repo,
         props.prNumber,
         submittedPicks,
+        skipSetup,
       );
       if ("workflow" in result) {
         setTmuxWorkflow((current) => current?.id === result.workflow.id && current.status !== "running" ? current : result.workflow);

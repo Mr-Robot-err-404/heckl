@@ -2567,7 +2567,8 @@ button.topbar-prlist:disabled:hover { color: var(--overlay0); }
 .tmux-workflow-steps { display: grid; gap: 6px; }
 
 .tmux-workflow-output {
-  max-height: 260px;
+  height: 260px;
+  flex-shrink: 0;
   overflow: auto;
   margin: 0;
   padding: 12px;
@@ -2577,4 +2578,12 @@ button.topbar-prlist:disabled:hover { color: var(--overlay0); }
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   font-size: 11px;
+}
+
+.tmux-raw-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--subtext0);
 }

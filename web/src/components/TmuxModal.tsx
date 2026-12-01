@@ -12,11 +12,12 @@ type Props = {
   workflow: TmuxWorkflow | null
   connected: boolean
   onRemove: (file: string) => void
-  onConfirm: () => void
+  onConfirm: (skipSetup: boolean) => void
   onClose: () => void
 }
 
 export function TmuxModal(props: Props) {
+  const [skipSetup, setSkipSetup] = createSignal(false)
   let output: HTMLPreElement | undefined
   const labels = { fetch: "fetch PR", checkout: "checkout files", setup: "prepare dependencies and types", tmux: "create tmux tabs" }
   createEffect(() => {
@@ -57,9 +58,7 @@ export function TmuxModal(props: Props) {
                     )}
                   </For>
                 </div>
-                <Show when={workflow().output}>
-                  <pre class="tmux-workflow-output" ref={output} tabindex="0" aria-label="setup command output">{workflow().output.replace(/\u001b\[[0-?]*[ -/]*[@-~]/g, "")}</pre>
-                </Show>
+                <pre class="tmux-workflow-output" ref={output} tabindex="0" aria-label="setup command output">{workflow().output.replace(/\u001b\[[0-?]*[ -/]*[@-~]/g, "") || "waiting for setup output..."}</pre>
                 <Show when={workflow().error}>
                   <div class="review-error">{workflow().error}</div>
                 </Show>
@@ -112,6 +111,10 @@ export function TmuxModal(props: Props) {
               </ul>
             </Show>
           </section>
+          <label class="tmux-raw-option">
+            <input type="checkbox" checked={skipSetup()} disabled={props.busy} onChange={(event) => setSkipSetup(event.currentTarget.checked)} />
+            skip setup - open a raw session without installing dependencies
+          </label>
         </div>
 
         <div class="modal-foot">
@@ -121,9 +124,9 @@ export function TmuxModal(props: Props) {
           <button
             class="review-run"
             disabled={props.picks.length === 0 || props.busy}
-            onClick={props.onConfirm}
+            onClick={() => props.onConfirm(skipSetup())}
           >
-            {props.busy ? "preparing editor..." : props.live ? "replace session" : "create session"}
+            {props.busy ? "creating session..." : skipSetup() ? "create raw session" : props.live ? "replace session" : "create session"}
           </button>
         </div>
       </div>

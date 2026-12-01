@@ -163,8 +163,8 @@ export const api = {
       post<{ removed: number; killed: number }>("/tmux/cleanup", { sessions }),
     get: (owner: string, repo: string, number: number) =>
       get<TmuxLiveSession | null>(`/tmux/${owner}/${repo}/${number}`),
-    open: (owner: string, repo: string, number: number, files: TmuxPick[]) =>
-      post<TmuxSession | { workflow: TmuxWorkflow }>(`/tmux/${owner}/${repo}/${number}`, { files }),
+    open: (owner: string, repo: string, number: number, files: TmuxPick[], skipSetup = false) =>
+      post<TmuxSession | { workflow: TmuxWorkflow }>(`/tmux/${owner}/${repo}/${number}`, { files, skipSetup }),
     workflow: (
       owner: string,
       repo: string,
