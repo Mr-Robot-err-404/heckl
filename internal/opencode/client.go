@@ -15,6 +15,7 @@ import (
 const defaultBaseURL = "http://127.0.0.1:4420"
 
 type Client struct {
+	ctx       context.Context
 	baseURL   string
 	directory string
 	password  string
@@ -42,7 +43,11 @@ func (c *Client) do(method, path string, body any) (*http.Response, error) {
 		reader = bytes.NewReader(b)
 	}
 
-	req, err := http.NewRequest(method, c.baseURL+path, reader)
+	ctx := c.ctx
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	req, err := http.NewRequestWithContext(ctx, method, c.baseURL+path, reader)
 	if err != nil {
 		return nil, err
 	}
@@ -51,6 +56,12 @@ func (c *Client) do(method, path string, body any) (*http.Response, error) {
 	}
 	c.authorize(req)
 	return c.http.Do(req)
+}
+
+func (c *Client) WithContext(ctx context.Context) *Client {
+	copy := *c
+	copy.ctx = ctx
+	return &copy
 }
 
 func environmentPassword() string {

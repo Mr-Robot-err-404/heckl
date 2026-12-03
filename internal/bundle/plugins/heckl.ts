@@ -94,6 +94,40 @@ export default {
   async setup(ctx) {
     await ctx.tool.transform((editor) => {
       editor.add(report)
+      for (const operation of ["files", "file", "setup", "save"] as const) {
+        const properties = operation === "file"
+          ? { file: { type: "string" }, offset: { type: "integer", minimum: 0 } }
+          : operation === "files"
+            ? { offset: { type: "integer", minimum: 0 } }
+            : operation === "save"
+              ? { script: { type: "string", description: "Complete Bash body, not a script filename. Empty explicitly disables setup." }, notes: { type: "string", description: "Summary, prerequisites, missing environment variables and unresolved blockers. Never include secret values." } }
+              : {}
+        editor.add({
+          name: `squire_${operation}`,
+          options: { codemode: false },
+          description: {
+            files: "List tracked repository paths, 300 per page. Follow nextOffset until null.",
+            file: "Read a tracked repository file at the captured commit, 12000 characters per page. Follow nextOffset until null. Live .env files are unavailable.",
+            setup: "Read the repository's saved Bash snippet, notes, and the current user request.",
+            save: "Save the complete Bash snippet and prerequisite notes. Bash syntax is checked without executing it. Call exactly once as your final action.",
+          }[operation],
+          input: { type: "object", properties, required: operation === "file" ? ["file"] : operation === "save" ? ["script", "notes"] : [], additionalProperties: false },
+          async execute(input, context) {
+            const session = await ctx.session.get({ sessionID: context.sessionID })
+            const url = session.metadata?.hecklSquireURL
+            if (typeof url !== "string" || !url) throw new Error("No active Heckl Squire request.")
+            const response = await fetch(url, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ ...(input as object), operation }),
+              signal: context.signal,
+            })
+            const content = await response.text()
+            if (!response.ok) throw new Error(content)
+            return { content }
+          },
+        })
+      }
       for (const kind of ["diff", "file"] as const) {
         editor.add({
           name: `review_${kind}`,

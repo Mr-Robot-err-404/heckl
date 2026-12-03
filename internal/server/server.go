@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -40,6 +41,8 @@ type Server struct {
 	workflowMu      sync.Mutex
 	workflows       map[string]*tmuxWorkflow
 	workflowChanged chan struct{}
+	squireMu        sync.Mutex
+	squires         map[string]*squireJob
 }
 
 func New(gh *github.Client, store *store.Store, oc *opencode.Client, orc *orchestrator.Orchestrator, co *checkout.Manager, cfg *config.Config) *Server {
@@ -47,6 +50,17 @@ func New(gh *github.Client, store *store.Store, oc *opencode.Client, orc *orches
 	s.routes()
 	s.workflows = make(map[string]*tmuxWorkflow)
 	s.workflowChanged = make(chan struct{})
+	s.squires = make(map[string]*squireJob)
+	if err := s.store.InterruptSquires(context.Background()); err != nil {
+		slog.Error("squire: reset interrupted requests", "err", err)
+	}
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+		defer cancel()
+		if _, err := s.sweepOpencodeSessions(ctx, true); err != nil {
+			slog.Warn("squire: startup session cleanup", "err", err)
+		}
+	}()
 	return s
 }
 
@@ -100,9 +114,13 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		level = slog.LevelDebug
 	}
 
+	requestPath := r.URL.Path
+	if strings.HasPrefix(requestPath, "/api/squire/") {
+		requestPath = "/api/squire/[redacted]"
+	}
 	slog.Log(r.Context(), level, "request",
 		"method", r.Method,
-		"path", r.URL.Path,
+		"path", requestPath,
 		"status", sw.status,
 		"duration_ms", time.Since(start).Milliseconds(),
 	)
@@ -153,6 +171,9 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("GET /api/notifications", s.handleListNotifications)
 	s.mux.HandleFunc("POST /api/notifications/read", s.handleReadNotifications)
 	s.mux.HandleFunc("GET /api/tmux", s.handleListTmuxSessions)
+	s.mux.HandleFunc("POST /api/repos/{owner}/{repo}/squire", s.handleStartSquire)
+	s.mux.HandleFunc("DELETE /api/repos/{owner}/{repo}/squire", s.handleCancelSquire)
+	s.mux.HandleFunc("POST /api/squire/{token}", s.handleSquireTool)
 	s.mux.HandleFunc("POST /api/tmux/cleanup", s.handleCleanupTmuxSessions)
 	s.mux.HandleFunc("GET /api/tmux/{owner}/{repo}/{number}", s.handleGetTmuxSession)
 	s.mux.HandleFunc("POST /api/tmux/{owner}/{repo}/{number}", s.handleTmuxSession)

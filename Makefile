@@ -1,9 +1,9 @@
 .PHONY: run sandbox-setup sandbox-doctor sandbox-serve sandbox-clean setup doctor server up down down-to redo status reset build dev vet test checkout opencode tmux generate icons build-server
 
-GO_BUILD = go build -o bin/heckl ./cmd/heckl
+SSH_USER ?= schultz
+GO_BUILD = go build -ldflags "-X github.com/Mr-Robot-err-404/heckl/internal/config.DefaultRemoteUser=$(SSH_USER)" -o bin/heckl ./cmd/heckl
 
 vet:
-	bash -n scripts/setup-sensoteq.sh
 	go build ./...
 	go vet ./...
 	cd web && npx tsc -b

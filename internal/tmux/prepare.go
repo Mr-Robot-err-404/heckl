@@ -52,7 +52,7 @@ func (tm *Tmux) Prepare(ctx context.Context, directory, command string, stream f
 	if stream != nil {
 		stream("Running repo setup command.\n")
 	}
-	cmd := exec.CommandContext(ctx, "sh", "-c", command)
+	cmd := exec.CommandContext(ctx, "bash", "-c", command)
 	cmd.Dir = directory
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }

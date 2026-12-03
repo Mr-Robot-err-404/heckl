@@ -66,10 +66,15 @@ type RecentPrFilter struct {
 }
 
 type Repo struct {
-	ID      int64
-	Owner   string
-	Name    string
-	AddedAt string
+	ID            int64
+	Owner         string
+	Name          string
+	AddedAt       string
+	SetupBash     string
+	SetupNotes    string
+	SquireStatus  string
+	SquireError   string
+	SquireRequest string
 }
 
 type ReviewAgent struct {

@@ -13,7 +13,7 @@ const addRepo = `-- name: AddRepo :one
 INSERT INTO repos (owner, name, added_at)
 VALUES (?, ?, ?)
 ON CONFLICT(owner, name) DO UPDATE SET added_at = excluded.added_at
-RETURNING id, owner, name, added_at
+RETURNING id, owner, name, added_at, setup_bash, setup_notes, squire_status, squire_error, squire_request
 `
 
 type AddRepoParams struct {
@@ -30,6 +30,11 @@ func (q *Queries) AddRepo(ctx context.Context, arg AddRepoParams) (*Repo, error)
 		&i.Owner,
 		&i.Name,
 		&i.AddedAt,
+		&i.SetupBash,
+		&i.SetupNotes,
+		&i.SquireStatus,
+		&i.SquireError,
+		&i.SquireRequest,
 	)
 	return &i, err
 }
@@ -45,6 +50,45 @@ type DeleteRepoParams struct {
 
 func (q *Queries) DeleteRepo(ctx context.Context, arg DeleteRepoParams) error {
 	_, err := q.db.ExecContext(ctx, deleteRepo, arg.Owner, arg.Name)
+	return err
+}
+
+const getRepoSetup = `-- name: GetRepoSetup :one
+SELECT setup_bash, setup_notes, squire_status, squire_error, squire_request FROM repos WHERE owner = ? AND name = ?
+`
+
+type GetRepoSetupParams struct {
+	Owner string
+	Name  string
+}
+
+type GetRepoSetupRow struct {
+	SetupBash     string
+	SetupNotes    string
+	SquireStatus  string
+	SquireError   string
+	SquireRequest string
+}
+
+func (q *Queries) GetRepoSetup(ctx context.Context, arg GetRepoSetupParams) (*GetRepoSetupRow, error) {
+	row := q.db.QueryRowContext(ctx, getRepoSetup, arg.Owner, arg.Name)
+	var i GetRepoSetupRow
+	err := row.Scan(
+		&i.SetupBash,
+		&i.SetupNotes,
+		&i.SquireStatus,
+		&i.SquireError,
+		&i.SquireRequest,
+	)
+	return &i, err
+}
+
+const interruptSquires = `-- name: InterruptSquires :exec
+UPDATE repos SET squire_status = 'error', squire_error = 'Heckl restarted before Squire finished. Submit the request again.' WHERE squire_status = 'running'
+`
+
+func (q *Queries) InterruptSquires(ctx context.Context) error {
+	_, err := q.db.ExecContext(ctx, interruptSquires)
 	return err
 }
 
@@ -76,7 +120,7 @@ func (q *Queries) ListOrgs(ctx context.Context) ([]string, error) {
 }
 
 const listRepos = `-- name: ListRepos :many
-SELECT id, owner, name, added_at FROM repos ORDER BY added_at DESC
+SELECT id, owner, name, added_at, setup_bash, setup_notes, squire_status, squire_error, squire_request FROM repos ORDER BY added_at DESC
 `
 
 func (q *Queries) ListRepos(ctx context.Context) ([]*Repo, error) {
@@ -93,6 +137,11 @@ func (q *Queries) ListRepos(ctx context.Context) ([]*Repo, error) {
 			&i.Owner,
 			&i.Name,
 			&i.AddedAt,
+			&i.SetupBash,
+			&i.SetupNotes,
+			&i.SquireStatus,
+			&i.SquireError,
+			&i.SquireRequest,
 		); err != nil {
 			return nil, err
 		}
@@ -108,7 +157,7 @@ func (q *Queries) ListRepos(ctx context.Context) ([]*Repo, error) {
 }
 
 const listReposByOwner = `-- name: ListReposByOwner :many
-SELECT id, owner, name, added_at FROM repos WHERE owner = ? ORDER BY name ASC
+SELECT id, owner, name, added_at, setup_bash, setup_notes, squire_status, squire_error, squire_request FROM repos WHERE owner = ? ORDER BY name ASC
 `
 
 func (q *Queries) ListReposByOwner(ctx context.Context, owner string) ([]*Repo, error) {
@@ -125,6 +174,11 @@ func (q *Queries) ListReposByOwner(ctx context.Context, owner string) ([]*Repo, 
 			&i.Owner,
 			&i.Name,
 			&i.AddedAt,
+			&i.SetupBash,
+			&i.SetupNotes,
+			&i.SquireStatus,
+			&i.SquireError,
+			&i.SquireRequest,
 		); err != nil {
 			return nil, err
 		}
@@ -137,4 +191,54 @@ func (q *Queries) ListReposByOwner(ctx context.Context, owner string) ([]*Repo, 
 		return nil, err
 	}
 	return items, nil
+}
+
+const saveRepoSetup = `-- name: SaveRepoSetup :execrows
+UPDATE repos SET setup_bash = ?, setup_notes = ? WHERE owner = ? AND name = ?
+`
+
+type SaveRepoSetupParams struct {
+	SetupBash  string
+	SetupNotes string
+	Owner      string
+	Name       string
+}
+
+func (q *Queries) SaveRepoSetup(ctx context.Context, arg SaveRepoSetupParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, saveRepoSetup,
+		arg.SetupBash,
+		arg.SetupNotes,
+		arg.Owner,
+		arg.Name,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const setSquireStatus = `-- name: SetSquireStatus :execrows
+UPDATE repos SET squire_status = ?, squire_error = ?, squire_request = ? WHERE owner = ? AND name = ?
+`
+
+type SetSquireStatusParams struct {
+	SquireStatus  string
+	SquireError   string
+	SquireRequest string
+	Owner         string
+	Name          string
+}
+
+func (q *Queries) SetSquireStatus(ctx context.Context, arg SetSquireStatusParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, setSquireStatus,
+		arg.SquireStatus,
+		arg.SquireError,
+		arg.SquireRequest,
+		arg.Owner,
+		arg.Name,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }

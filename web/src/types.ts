@@ -284,4 +284,8 @@ export type DiffPrefetch = {
 export type RepoConfig = {
   repo: string
   setupCommand: string
+  notes: string
+  status: string
+  error: string
+  request: string
 }

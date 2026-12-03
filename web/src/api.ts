@@ -76,6 +76,8 @@ export const api = {
   },
   repos: {
     config: () => get<RepoConfig[]>("/repo-config"),
+    askSquire: (repo: string, text: string) => post<{ status: string }>(`/repos/${repo}/squire`, { request: text }),
+    cancelSquire: (repo: string) => del(`/repos/${repo}/squire`),
     list: () => get<Repo[]>("/repos"),
     listByOwner: (owner: string) => get<Repo[]>(`/repos/${owner}`),
     add: (owner: string, name: string) => post<Repo>("/repos", { owner, name }),

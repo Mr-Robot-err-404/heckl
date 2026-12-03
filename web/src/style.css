@@ -2589,10 +2589,17 @@ button.topbar-prlist:disabled:hover { color: var(--overlay0); }
 }
 .repo-config-modal { width: min(900px, 94vw); }
 
+.squire-form { display: flex; flex-direction: column; gap: 10px; width: 100%; }
+.squire-form textarea { width: 100%; resize: vertical; min-height: 90px; padding: 10px; color: var(--text); background: var(--surface0); border: 1px solid var(--surface1); border-radius: 6px; font: inherit; }
+.squire-actions { display: flex; gap: 8px; }
+.squire-actions button { padding: 7px 12px; color: var(--text); background: var(--surface1); border: 0; border-radius: 5px; cursor: pointer; }
+.squire-actions button:disabled { opacity: 0.5; cursor: default; }
+.squire-notes { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; line-height: 1.6; }
+
 .repo-config-layout {
   display: grid;
   grid-template-columns: minmax(180px, 240px) minmax(0, 1fr);
-  height: 380px;
+  height: min(650px, 75vh);
   min-height: 0;
   border-top: 1px solid var(--surface1);
 }

@@ -28,6 +28,7 @@ log_level = "{{ .Server.LogLevel }}"
 # it never applies to a request that arrives from this machine.
 # The REMOTE_HOST environment variable overrides this.
 remote_host = "{{ .Server.RemoteHost }}"
+remote_user = "{{ .Server.RemoteUser }}"
 
 [github]
 # OAuth app client ID for the device-code login. heckl ships with one, so
@@ -68,7 +69,3 @@ editor = "{{ .Tmux.Editor }}"
 
 # Upper bound on windows in one session, i.e. files per selection.
 max_windows = {{ .Tmux.MaxWindows }}
-
-[tmux.prepare]
-{{ range $repo, $command := .Tmux.Prepare }}{{ printf "%q" $repo }} = {{ printf "%q" $command }}
-{{ end }}

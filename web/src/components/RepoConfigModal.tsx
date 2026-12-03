@@ -1,4 +1,6 @@
 import { createSignal, For, Show } from "solid-js"
+import { createMutation, useQueryClient } from "@tanstack/solid-query"
+import { api } from "../api"
 import { resolved, useRepoConfig } from "../queries"
 import { CloseIcon } from "./icons"
 
@@ -7,6 +9,18 @@ export function RepoConfigModal(props: { initialRepo: string; onClose: () => voi
   const rows = resolved(config)
   const [selected, setSelected] = createSignal(props.initialRepo)
   const current = () => rows()?.find((row) => row.repo === selected()) ?? rows()?.[0]
+  const client = useQueryClient()
+  const [requests, setRequests] = createSignal<Record<string, string>>({})
+  const request = () => requests()[current()?.repo ?? ""] ?? ""
+  const running = () => current()?.status === "running"
+  const ask = createMutation(() => ({
+    mutationFn: (input: { repo: string; text: string }) => api.repos.askSquire(input.repo, input.text),
+    onSuccess: () => client.invalidateQueries({ queryKey: ["repo-config"] }),
+  }))
+  const cancel = createMutation(() => ({
+    mutationFn: (repo: string) => api.repos.cancelSquire(repo),
+    onSuccess: () => client.invalidateQueries({ queryKey: ["repo-config"] }),
+  }))
 
   return (
     <div class="modal-backdrop" onClick={props.onClose}>
@@ -32,11 +46,40 @@ export function RepoConfigModal(props: { initialRepo: string; onClose: () => voi
               </nav>
               <section class="repo-config-content">
                 <h3>{current()?.repo}</h3>
+                <Show when={current()?.status}><p class="muted" role="status">Squire: {current()?.status === "running" ? "inspecting repository and preparing setup" : current()?.status === "done" ? "finished" : "request failed"}</p></Show>
                 <span class="review-panel-title">setup command</span>
                 <Show when={current()?.setupCommand.trim()} fallback={<p class="muted">no setup command configured - tmux opens without preparing dependencies</p>}>
                   <pre class="repo-config-code" tabindex="0"><code>{current()?.setupCommand}</code></pre>
                 </Show>
-                <p class="muted">read-only · configured in [tmux.prepare] · changes require a Heckl restart</p>
+                <Show when={current()?.notes}>
+                  <span class="review-panel-title">Squire notes</span>
+                  <pre class="squire-notes">{current()?.notes}</pre>
+                </Show>
+                <Show when={current()?.request}>
+                  <p class="muted">last request: {current()?.request}</p>
+                </Show>
+                <Show when={current()?.error}>
+                  <div class="review-error">{current()?.error}</div>
+                </Show>
+                <form class="squire-form" onSubmit={(event) => {
+                  event.preventDefault()
+                  const repo = current()?.repo
+                  if (repo && request().trim() && !running()) ask.mutate({ repo, text: request() })
+                }}>
+                  <label class="review-panel-title" for="squire-request">ask Squire</label>
+                  <textarea id="squire-request" rows="4" maxlength="12000" placeholder="Inspect this repo and create its setup Bash, including any .env prerequisites..." value={request()} disabled={running() || ask.isPending} onInput={(event) => {
+                    const repo = current()?.repo
+                    if (repo) setRequests({ ...requests(), [repo]: event.currentTarget.value })
+                  }} />
+                  <div class="squire-actions">
+                    <button type="submit" disabled={running() || ask.isPending || !request().trim()}>{running() ? "Squire is inspecting..." : ask.isPending ? "starting..." : "send to Squire"}</button>
+                    <Show when={running()}>
+                      <button type="button" disabled={cancel.isPending} onClick={() => { const repo = current()?.repo; if (repo) cancel.mutate(repo) }}>cancel</button>
+                    </Show>
+                  </div>
+                  <Show when={ask.error || cancel.error}><div class="review-error">{String(ask.error || cancel.error)}</div></Show>
+                </form>
+                <p class="muted">Agent-managed Bash, saved immediately. Runs only when preparing a tmux worktree. Each request gets a fresh session, limited to 32 steps and 5 minutes.</p>
               </section>
             </div>
           </Show>

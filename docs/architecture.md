@@ -325,21 +325,18 @@ Three layers cover the rest:
 
 ## tmux
 
-The top-bar repo-config modal is read-only. `GET /api/repo-config` returns
-tracked repos plus any repos named in `[tmux.prepare]`, sorted by repo name,
-with their effective setup commands from the running configuration. The modal
-opens on the current repo where possible and uses a repo sidebar and a plain
-code block. It does not expose the rest of the server configuration, read script
-files, or execute commands. Changes remain local config edits followed by a
-Heckl restart.
+The top-bar repo-config modal shows each tracked repo's complete setup Bash,
+Squire notes, last request, and outcome. `GET /api/repo-config` reads SQLite,
+not TOML or external script files. Requests to Squire are the editing interface;
+there is no manual script editor. Saved snippets take effect without a restart.
 
 A click in the diff records one pick per file. Sessions are named
 `owner/repo/number`, sanitised, since tmux forbids `.` and `:`; targets use
 `=name` because matching is otherwise prefix-based. Commands are argv, never a
 shell string. `tmux_sessions.worktree` is absolute.
 
-Optional trusted commands in `[tmux.prepare]`, keyed by `owner/repo`, prepare
-editor dependencies before any nvim windows open. Configured repos return a
+Optional trusted Bash bodies in `repos.setup_bash` prepare editor dependencies
+before any nvim windows open. Configured repos return a
 workflow immediately from the tmux POST (HTTP 202); work continues independently
 of the browser in a background goroutine, with a 20-minute overall timeout.
 Duplicate requests join the currently running workflow for that PR. Repos
@@ -361,7 +358,7 @@ result. Workflow state is in memory and lasts until Heckl restarts. Running
 workflows pin their worktrees against cleanup, alongside active reviews and
 live tmux sessions. The existing session stays untouched until setup succeeds.
 
-Commands run via `sh -c` in the
+Commands run via `bash -c` in the
 PR worktree with Heckl's environment, a 15-minute timeout, and no dev server.
 Preparation is serialized. A successful command is fingerprinted in the
 worktree's Git metadata as `heckl-editor-prepared`, so subsequent opens skip it,
@@ -372,29 +369,56 @@ again after manually removing dependencies or generated types.
 
 Each PR/head worktree has its own dependencies and generated outputs. pnpm's
 shared package store and Go's module cache reuse downloads across worktrees,
-but the Sensoteq setup script does not share compiled package outputs across
+but repo setup does not share compiled package outputs across
 PRs. Successful preparation is reused only within the same worktree.
 
-For Sensoteq, the local trusted configuration is:
+Installation and package builds execute PR-controlled code with Heckl's server
+environment. Enable preparation only for trusted repos. Agent-generated Bash is
+not sandboxed or runtime verified. Review the visible snippet before opening a
+prepared tmux session. Skip setup to open a worktree without executing it.
 
-```toml
-[tmux.prepare]
-"Sensoteq/sensoteq" = "bash /home/schultz/toolbox/heckl/scripts/setup-sensoteq.sh"
-```
+### Squire
 
-The local script uses `/usr/bin/mise` with explicit Node, pnpm, and Go versions,
-checks that they are already installed, and disables automatic tool installation.
-It installs dependencies and builds shared workspace packages, including their
-exported declarations and declaration maps, excluding the branding package's
-showcase build. It does not start apps, databases, dev servers, or deployments.
-Install prerequisites manually with
-`mise install node@26.13.0 pnpm@10.33.4 go@1.27.1`.
-Private registry credentials must already be available in Heckl's environment.
-The script path is part of the configured command; after editing its contents,
-remove the preparation marker to rerun it for an already prepared worktree.
-Installation and
-package builds execute PR-controlled code; configure this only for trusted
-repos. Preparation settings are local configuration, never read from a PR.
+`POST /api/repos/{owner}/{repo}/squire` accepts `{request}` and starts one fresh
+OpenCode session. `DELETE` at the same path cancels it. Only one request per repo
+can run at once. The bundled `squire` agent has 32 steps; a five-minute context
+bounds fetching, prompting, and tool calls. Cancellation and timeout interrupt
+the session. The result and latest request survive in SQLite; the session is
+deleted after finishing. Failed deletions stay tracked for the session sweep,
+which skips live Squire sessions and interrupts abandoned ones before deletion.
+After a Heckl restart, persisted running requests become explicit errors and
+an immediate Squire-only sweep interrupts and deletes abandoned sessions.
+
+The session stays in Heckl's managed OpenCode project so the bundled plugin and
+agent load reliably. The checkout manager captures the repo's default-branch
+HEAD and tracked paths under its per-repo lock. Squire reads immutable blobs
+from that commit, not a mutable PR worktree or the server's filesystem. This
+does not create a worktree or interact with worktree reaping.
+
+The plugin exposes only `squire_files`, `squire_file`, `squire_setup`, and
+`squire_save` to these sessions. The tools call `POST /api/squire/{token}` with
+a request-scoped random capability stored in session metadata. It cannot select
+another repo, expires on completion or cancellation, and is redacted from
+request logs. OpenCode must be on the same server and able to reach Heckl's
+configured listen address. File lists and contents are paginated. Actual `.env`
+files are denied; `.env.example`, `.env.sample`, and `.env.template` are allowed.
+No shell, editing, networking, or general filesystem tools are permitted.
+
+`squire_save` validates the complete snippet with `bash -n`, then saves Bash and
+notes together. It never executes setup. Notes record inspected files, tool and
+environment prerequisites, blockers, and the lack of runtime verification. Empty
+Bash explicitly means no preparation. A save ends tool access for that request.
+Subsequent requests receive the saved snippet and notes, not conversation history.
+
+The original repo migration owns the new columns. Existing local databases
+need `heckl migrate reset` followed by `heckl migrate up`; this deletes local
+repos, reviews, and settings, so it is a manual action. Startup detects the
+outdated schema. `[tmux.prepare]` is no longer read, and the standalone Sensoteq
+setup file is removed. For Sensoteq, tell Squire to use `/usr/bin/mise`, require
+Node 26.13.0, pnpm 10.33.4, and Go 1.27.1 without auto-installation, install
+locked dependencies, build shared workspace packages excluding the branding
+showcase, and download Go modules. Credentials must already be available in the
+server environment; never put their values in the saved snippet.
 
 **tmux is the authority on liveness**, not the db: `GET` verifies with
 `has-session` and deletes stale rows.
@@ -412,6 +436,9 @@ false })` stops a side-panel click registering as a pick.
 The attach command is built per request: `r.Host` is loopback exactly when the
 browser is local, and otherwise already resolves here. `REMOTE_HOST` overrides
 the SSH target and never applies to a local request.
+`server.remote_user` defaults to the build-time username `schultz`; build with
+`make build SSH_USER=other` to change that default. A `user@host` remote host
+keeps its explicit username. Local attach commands never use SSH.
 
 ## Frontend notes
 

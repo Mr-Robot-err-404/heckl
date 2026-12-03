@@ -150,6 +150,11 @@ func database(cfg *config.Config) Check {
 			Hint:   "run `heckl migrate up`",
 		}
 	}
+	rows, err := db.Query("SELECT setup_bash, setup_notes, squire_status, squire_error, squire_request FROM repos LIMIT 0")
+	if err != nil {
+		return Check{Name: "database", Status: Fail, Detail: "repository setup schema is outdated", Hint: "the base schema changed; reset the local database with `heckl migrate reset`, then `heckl migrate up` (deletes local data)"}
+	}
+	rows.Close()
 	return Check{Name: "database", Status: OK, Detail: path}
 }
 

@@ -1,6 +1,6 @@
 import { createQuery, createMutation, useQueryClient } from "@tanstack/solid-query"
 import { api } from "../api"
-import type { DiffSides, Notification, RecentPRFilter } from "../types"
+import type { DiffSides, Notification, RecentPRFilter, RepoConfig } from "../types"
 
 const keepPrevious = <T,>(prev: T | undefined) => prev
 
@@ -30,6 +30,7 @@ const repoConfigOptions = () => ({
   queryKey: ["repo-config"],
   queryFn: api.repos.config,
   staleTime: 0,
+  refetchInterval: (query: { state: { data: RepoConfig[] | undefined } }) => query.state.data?.some((repo) => repo.status === "running") ? 1500 : false,
 })
 
 export function useRepoConfig() {

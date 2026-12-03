@@ -71,7 +71,7 @@ func tmuxWorkflowKey(owner, repo string, number int) string {
 	return fmt.Sprintf("%s/%s#%d", owner, repo, number)
 }
 
-func (s *Server) startTmuxWorkflow(owner, repo string, number int, picks []tmuxPick, attach string) *tmuxWorkflow {
+func (s *Server) startTmuxWorkflow(owner, repo string, number int, picks []tmuxPick, attach, setupCommand string) *tmuxWorkflow {
 	key := tmuxWorkflowKey(owner, repo, number)
 	s.workflowMu.Lock()
 	defer s.workflowMu.Unlock()
@@ -92,7 +92,7 @@ func (s *Server) startTmuxWorkflow(owner, repo string, number int, picks []tmuxP
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Minute)
 		defer cancel()
-		result, err := s.createTmuxSession(ctx, owner, repo, number, picks, s.cfg.Tmux.Prepare[owner+"/"+repo], flow)
+		result, err := s.createTmuxSession(ctx, owner, repo, number, picks, setupCommand, flow)
 		flow.update(func(state *tmuxWorkflowState) {
 			state.Status = "ready"
 			if err != nil {

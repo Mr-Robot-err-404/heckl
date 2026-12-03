@@ -53,6 +53,9 @@ func (s *Server) attachCommand(r *http.Request, session string) string {
 	if s.cfg.Server.RemoteHost != "" {
 		host = s.cfg.Server.RemoteHost
 	}
+	if s.cfg.Server.RemoteUser != "" && !strings.Contains(host, "@") {
+		host = s.cfg.Server.RemoteUser + "@" + host
+	}
 	return fmt.Sprintf("ssh -t %s %q", host, attach)
 }
 
@@ -224,9 +227,14 @@ func (s *Server) handleTmuxSession(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if !body.SkipSetup && strings.TrimSpace(s.cfg.Tmux.Prepare[owner+"/"+repo]) != "" {
+	setup, err := s.store.RepoSetup(r.Context(), owner, repo)
+	if err != nil {
+		jsonError(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	if !body.SkipSetup && strings.TrimSpace(setup.SetupCommand) != "" {
 		name := tmux.SessionName(fmt.Sprintf("%s/%s/%d", owner, repo, number))
-		workflow := s.startTmuxWorkflow(owner, repo, number, body.Picks, s.attachCommand(r, name))
+		workflow := s.startTmuxWorkflow(owner, repo, number, body.Picks, s.attachCommand(r, name), setup.SetupCommand)
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusAccepted)
 		jsonOK(w, map[string]any{"workflow": workflow.snapshot()})

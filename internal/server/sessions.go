@@ -7,6 +7,10 @@ import (
 )
 
 func (s *Server) SweepOpencodeSessions(ctx context.Context) (string, error) {
+	return s.sweepOpencodeSessions(ctx, false)
+}
+
+func (s *Server) sweepOpencodeSessions(ctx context.Context, squiresOnly bool) (string, error) {
 	rows, err := s.store.UnreachableOpencodeSessions(ctx)
 	if err != nil {
 		return "", err
@@ -17,7 +21,27 @@ func (s *Server) SweepOpencodeSessions(ctx context.Context) (string, error) {
 
 	deleted := 0
 	for _, row := range rows {
-		if err := s.oc.DeleteSession(row.SessionID); err != nil {
+		if squiresOnly && row.Agent != "squire" {
+			continue
+		}
+		if row.Agent == "squire" {
+			s.squireMu.Lock()
+			active := false
+			for _, job := range s.squires {
+				if job.session == row.SessionID {
+					active = true
+					break
+				}
+			}
+			s.squireMu.Unlock()
+			if active {
+				continue
+			}
+			if err := s.oc.WithContext(ctx).Abort(row.SessionID); err != nil {
+				slog.Warn("squire: interrupt abandoned session", "session", row.SessionID, "err", err)
+			}
+		}
+		if err := s.oc.WithContext(ctx).DeleteSession(row.SessionID); err != nil {
 			slog.Warn("sessions: delete failed", "session_id", row.SessionID, "err", err)
 			continue
 		}

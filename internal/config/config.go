@@ -25,6 +25,7 @@ type Server struct {
 	Database   string `toml:"database"`
 	LogLevel   string `toml:"log_level"`
 	RemoteHost string `toml:"remote_host"`
+	RemoteUser string `toml:"remote_user"`
 }
 
 type GitHub struct {
@@ -41,19 +42,21 @@ type OpenCode struct {
 }
 
 type Tmux struct {
-	Enabled    bool              `toml:"enabled"`
-	Editor     string            `toml:"editor"`
-	MaxWindows int               `toml:"max_windows"`
-	Prepare    map[string]string `toml:"prepare"`
+	Enabled    bool   `toml:"enabled"`
+	Editor     string `toml:"editor"`
+	MaxWindows int    `toml:"max_windows"`
 }
+
+var DefaultRemoteUser = "schultz"
 
 func Defaults() Config {
 	return Config{
 		Server: Server{
-			Addr:     "127.0.0.1:7331",
-			DataDir:  filepath.Join(DataHome(), "data"),
-			Database: filepath.Join(DataHome(), "heckl.db"),
-			LogLevel: "info",
+			Addr:       "127.0.0.1:7331",
+			DataDir:    filepath.Join(DataHome(), "data"),
+			Database:   filepath.Join(DataHome(), "heckl.db"),
+			LogLevel:   "info",
+			RemoteUser: DefaultRemoteUser,
 		},
 		GitHub: GitHub{
 			TokenFile: filepath.Join(Home(), "token"),
