@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -452,11 +453,24 @@ func (s *Server) handleAddRepo(w http.ResponseWriter, r *http.Request) {
 		jsonError(w, "invalid body", http.StatusBadRequest)
 		return
 	}
+	body.Owner = strings.TrimSpace(body.Owner)
+	body.Name = strings.TrimSpace(body.Name)
 	if body.Owner == "" || body.Name == "" {
 		jsonError(w, "owner and name required", http.StatusBadRequest)
 		return
 	}
-	repo, err := s.store.AddRepo(r.Context(), body.Owner, body.Name)
+	verified, err := s.gh.GetRepository(r.Context(), body.Owner, body.Name)
+	if err != nil {
+		status := http.StatusBadGateway
+		if errors.Is(err, github.ErrInvalidRepository) {
+			status = http.StatusBadRequest
+		} else if errors.Is(err, github.ErrRepositoryNotFound) {
+			status = http.StatusUnprocessableEntity
+		}
+		jsonError(w, err.Error(), status)
+		return
+	}
+	repo, err := s.store.AddRepo(r.Context(), verified.Owner.Login, verified.Name)
 	if err != nil {
 		jsonError(w, err.Error(), http.StatusInternalServerError)
 		return
@@ -467,10 +481,18 @@ func (s *Server) handleAddRepo(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleDeleteRepo(w http.ResponseWriter, r *http.Request) {
 	owner := r.PathValue("owner")
 	name := r.PathValue("name")
+	s.squireMu.Lock()
+	for _, job := range s.squires {
+		if job.owner == owner && job.repo == name {
+			job.cancel()
+		}
+	}
 	if err := s.store.DeleteRepo(r.Context(), owner, name); err != nil {
+		s.squireMu.Unlock()
 		jsonError(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
+	s.squireMu.Unlock()
 	w.WriteHeader(http.StatusNoContent)
 }
 

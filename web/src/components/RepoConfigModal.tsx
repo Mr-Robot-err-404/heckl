@@ -1,7 +1,8 @@
 import { createSignal, For, Show } from "solid-js"
 import { createMutation, useQueryClient } from "@tanstack/solid-query"
 import { api } from "../api"
-import { resolved, useRepoConfig } from "../queries"
+import { resolved, useRemoveRepo, useRepoConfig } from "../queries"
+import type { RepoConfig } from "../types"
 import { CloseIcon } from "./icons"
 
 export function RepoConfigModal(props: { initialRepo: string; onClose: () => void }) {
@@ -10,6 +11,8 @@ export function RepoConfigModal(props: { initialRepo: string; onClose: () => voi
   const [selected, setSelected] = createSignal(props.initialRepo)
   const current = () => rows()?.find((row) => row.repo === selected()) ?? rows()?.[0]
   const client = useQueryClient()
+  const remove = useRemoveRepo()
+  const [deleting, setDeleting] = createSignal("")
   const [requests, setRequests] = createSignal<Record<string, string>>({})
   const request = () => requests()[current()?.repo ?? ""] ?? ""
   const running = () => current()?.status === "running"
@@ -38,7 +41,7 @@ export function RepoConfigModal(props: { initialRepo: string; onClose: () => voi
               <nav class="repo-config-sidebar" aria-label="repository configuration">
                 <For each={rows()}>
                   {(row) => (
-                    <button class="repo-config-item" classList={{ active: current()?.repo === row.repo }} aria-current={current()?.repo === row.repo ? "true" : undefined} onClick={() => setSelected(row.repo)}>
+                    <button class="repo-config-item" disabled={remove.isPending} classList={{ active: current()?.repo === row.repo }} aria-current={current()?.repo === row.repo ? "true" : undefined} onClick={() => { setSelected(row.repo); setDeleting(""); remove.reset() }}>
                       {row.repo}
                     </button>
                   )}
@@ -67,12 +70,12 @@ export function RepoConfigModal(props: { initialRepo: string; onClose: () => voi
                   if (repo && request().trim() && !running()) ask.mutate({ repo, text: request() })
                 }}>
                   <label class="review-panel-title" for="squire-request">ask Squire</label>
-                  <textarea id="squire-request" rows="4" maxlength="12000" placeholder="Inspect this repo and create its setup Bash, including any .env prerequisites..." value={request()} disabled={running() || ask.isPending} onInput={(event) => {
+                  <textarea id="squire-request" rows="4" maxlength="12000" placeholder="Inspect this repo and create its setup Bash, including any .env prerequisites..." value={request()} disabled={running() || ask.isPending || remove.isPending} onInput={(event) => {
                     const repo = current()?.repo
                     if (repo) setRequests({ ...requests(), [repo]: event.currentTarget.value })
                   }} />
                   <div class="squire-actions">
-                    <button type="submit" disabled={running() || ask.isPending || !request().trim()}>{running() ? "Squire is inspecting..." : ask.isPending ? "starting..." : "send to Squire"}</button>
+                    <button type="submit" disabled={running() || ask.isPending || remove.isPending || !request().trim()}>{running() ? "Squire is inspecting..." : ask.isPending ? "starting..." : "send to Squire"}</button>
                     <Show when={running()}>
                       <button type="button" disabled={cancel.isPending} onClick={() => { const repo = current()?.repo; if (repo) cancel.mutate(repo) }}>cancel</button>
                     </Show>
@@ -80,6 +83,26 @@ export function RepoConfigModal(props: { initialRepo: string; onClose: () => voi
                   <Show when={ask.error || cancel.error}><div class="review-error">{String(ask.error || cancel.error)}</div></Show>
                 </form>
                 <p class="muted">Agent-managed Bash, saved immediately. Runs only when preparing a tmux worktree. Each request gets a fresh session, limited to 32 steps and 5 minutes.</p>
+                <Show when={deleting() === current()?.repo} fallback={
+                  <button type="button" class="topbar-btn danger" disabled={ask.isPending} onClick={() => { remove.reset(); setDeleting(current()?.repo ?? "") }}>delete repo</button>
+                }>
+                  <div class="squire-form">
+                    <p>Delete {deleting()} and its saved setup? Checkout files and review history are kept. Any active Squire request will be cancelled.</p>
+                    <div class="squire-actions">
+                      <button type="button" class="topbar-btn danger" disabled={remove.isPending} onClick={() => {
+                        const repo = deleting()
+                        const [owner, name] = repo.split("/")
+                        if (!owner || !name) return
+                        remove.mutate({ owner, name }, { onSuccess: () => {
+                          client.setQueryData<RepoConfig[]>(["repo-config"], (rows) => rows?.filter((row) => row.repo !== repo))
+                          setDeleting("")
+                        } })
+                      }}>{remove.isPending ? "deleting..." : "confirm delete"}</button>
+                      <button type="button" disabled={remove.isPending} onClick={() => setDeleting("")}>keep repo</button>
+                    </div>
+                    <Show when={remove.error}><div class="review-error">{String(remove.error)}</div></Show>
+                  </div>
+                </Show>
               </section>
             </div>
           </Show>

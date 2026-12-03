@@ -49,6 +49,11 @@ GET    /api/reviews/history                    ?limit&offset[&owner&repo]
 
 Routes: `/?page=N` history, `/$owner/$repo` list, `/$owner/$repo/$pr` detail.
 
+Adding a repo validates `owner/name` syntax and checks GitHub access before
+writing to SQLite. Missing or inaccessible repos and failed lookups are rejected.
+Successful lookups use GitHub's canonical owner and name, including redirects
+for renamed repos. Both add-repo interfaces display the server's error.
+
 ## Startup and config
 
 TOML at `~/.config/heckl/config.toml`, `HECKL_CONFIG` overrides, generated from
@@ -329,6 +334,9 @@ The top-bar repo-config modal shows each tracked repo's complete setup Bash,
 Squire notes, last request, and outcome. `GET /api/repo-config` reads SQLite,
 not TOML or external script files. Requests to Squire are the editing interface;
 there is no manual script editor. Saved snippets take effect without a restart.
+The same modal can delete a repo after an explicit confirmation. This removes
+the tracked repo and saved setup, cancels its active Squire request, and keeps
+checkout files and review history. The remaining repo list updates immediately.
 
 A click in the diff records one pick per file. Sessions are named
 `owner/repo/number`, sanitised, since tmux forbids `.` and `:`; targets use
