@@ -1,7 +1,7 @@
 ---
 description: Manages repository setup Bash and reports prerequisites for Heckl worktrees
 mode: primary
-model: anthropic/claude-sonnet-4-6#low
+model: openai/gpt-6.1-sol#low
 steps: 32
 permissions:
   - action: "*"
