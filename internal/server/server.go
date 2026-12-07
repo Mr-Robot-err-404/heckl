@@ -153,6 +153,7 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("GET /api/prs/{owner}/{repo}", s.handleListPRs)
 	s.mux.HandleFunc("GET /api/prs/{owner}/{repo}/{number}", s.handleGetPR)
 	s.mux.HandleFunc("GET /api/prs/{owner}/{repo}/{number}/comments", s.handlePRComments)
+	s.mux.HandleFunc("GET /api/prs/{owner}/{repo}/{number}/conversation", s.handleConversation)
 	s.mux.HandleFunc("GET /api/diff/{owner}/{repo}/{number}", s.handleDiff)
 	s.mux.HandleFunc("GET /api/blob/{owner}/{repo}/{number}", s.handleBlob)
 	s.mux.HandleFunc("POST /api/prefetch/{owner}/{repo}", s.handlePrefetch)
@@ -306,6 +307,19 @@ func (s *Server) handleListPRs(w http.ResponseWriter, r *http.Request) {
 	s.enrichPRs(r.Context(), out)
 
 	jsonOK(w, out)
+}
+
+func (s *Server) handleConversation(w http.ResponseWriter, r *http.Request) {
+	owner, repo, number, ok := prPath(w, r)
+	if !ok {
+		return
+	}
+	threads, err := s.gh.GetConversation(r.Context(), owner, repo, number)
+	if err != nil {
+		jsonError(w, err.Error(), http.StatusBadGateway)
+		return
+	}
+	jsonOK(w, threads)
 }
 
 func (s *Server) handlePRComments(w http.ResponseWriter, r *http.Request) {

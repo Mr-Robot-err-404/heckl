@@ -69,7 +69,7 @@ export type PRDetail = {
   files: PRFile[]
 }
 
-export type Tab = "description" | "files"
+export type Tab = "description" | "files" | "conversation"
 
 export type ReviewStatus = "pending" | "running" | "done" | "error" | "cancelled"
 
@@ -135,6 +135,21 @@ export type ReviewerThread = {
   bot?: boolean
   state?: string
   notes: ReviewerNote[]
+}
+
+export type ConversationThread = {
+  kind: "comment" | "review" | "file"
+  comments: {
+    id: number
+    user: { login: string; avatar_url: string }
+    body: string
+    html_url: string
+    created_at: string
+    path?: string
+    line?: number
+    original_line?: number
+    state?: string
+  }[]
 }
 
 export type ReviewHistoryRow = {

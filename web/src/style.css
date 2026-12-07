@@ -1026,6 +1026,15 @@ button.topbar-config:hover { background: none; color: var(--text); }
 .markdown tr:nth-child(even) td { background: var(--mantle); }
 .markdown img { max-width: 100%; height: auto; border-radius: 4px; margin: 8px 0; }
 .markdown video { display: block; max-width: 100%; max-height: 70vh; border-radius: 4px; margin: 8px 0; }
+.conversation { display: flex; flex-direction: column; gap: 20px; }
+.conversation-thread { border: 1px solid var(--surface0); border-radius: 6px; overflow: hidden; }
+.conversation-context { padding: 10px 14px; background: var(--mantle); color: var(--subtext0); font-size: 12px; overflow-wrap: anywhere; }
+.conversation-comment { padding: 14px; }
+.conversation-comment + .conversation-comment { border-top: 1px solid var(--surface0); }
+.conversation-comment.is-reply { margin-left: 20px; }
+.conversation-comment-head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; font-size: 12px; }
+.conversation-comment-head a { margin-left: auto; color: var(--subtext0); text-decoration: none; }
+.conversation-comment-head a:hover { color: var(--blue); }
 
 .markdown-img-skeleton {
   width: 100%;

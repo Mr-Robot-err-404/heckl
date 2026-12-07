@@ -1,4 +1,5 @@
 import type {
+  ConversationThread,
   AgentConfig,
   AgentConfigPage,
   DiffBlob,
@@ -90,6 +91,8 @@ export const api = {
       get<PRDetail>(`/prs/${owner}/${repo}/${number}`),
     comments: (owner: string, repo: string, number: number) =>
       get<ReviewerThread[]>(`/prs/${owner}/${repo}/${number}/comments`),
+    conversation: (owner: string, repo: string, number: number) =>
+      get<ConversationThread[]>(`/prs/${owner}/${repo}/${number}/conversation`),
   },
   recentPRs: {
     list: (state: "open" | "closed" = "open") => get<RecentPRPage>(`/recent-prs?state=${state}`),

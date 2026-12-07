@@ -174,6 +174,14 @@ export function prCommentsOptions(owner: string, repo: string, number: number) {
   }
 }
 
+export function conversationOptions(owner: string, repo: string, number: number) {
+  return {
+    queryKey: ["conversation", owner, repo, number],
+    queryFn: () => api.prs.conversation(owner, repo, number),
+    staleTime: 30_000,
+  }
+}
+
 export function diffOptions(owner: string, repo: string, number: number) {
   return {
     queryKey: ["diff", owner, repo, number],
@@ -324,6 +332,8 @@ export function usePrefetch() {
       run(prDetailOptions(owner, repo, number)),
     diff: (owner: string, repo: string, number: number) =>
       run(diffOptions(owner, repo, number)),
+    conversation: (owner: string, repo: string, number: number) =>
+      run(conversationOptions(owner, repo, number)),
     agentConfig: () => run(agentConfigOptions()),
     repoConfig: () => run(repoConfigOptions()),
     historyPage: (page: number) => run(historyOptions(page)),

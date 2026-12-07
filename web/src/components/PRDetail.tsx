@@ -1,8 +1,9 @@
 import { createEffect, createSignal, For, onCleanup, onMount, Show } from "solid-js";
 import { createStore, produce } from "solid-js/store";
-import { useQueryClient } from "@tanstack/solid-query";
+import { createQuery, useQueryClient } from "@tanstack/solid-query";
 import {
   usePRComments,
+  conversationOptions,
   usePRDetail,
   usePrefetch,
   useTmuxSession,
@@ -14,6 +15,7 @@ import { createReview, opencodeUrl } from "../review";
 import { DiffView } from "./diff/DiffView";
 import { diffSides } from "./diff/loadFiles";
 import { Markdown } from "./Markdown";
+import { Conversation } from "./Conversation";
 import { SkeletonLines } from "./Skeleton";
 import { ReviewPanel } from "./ReviewPanel";
 import { ReviewerComments } from "./ReviewerComments";
@@ -42,7 +44,7 @@ type Props = {
   onBack: () => void;
 };
 
-const tabs: Tab[] = ["description", "files"];
+const tabs: Tab[] = ["description", "files", "conversation"];
 
 const Icon = (props: { of: FileIcon }) => (
   <svg class={`nf nf-${props.of[1]}`} viewBox={iconViewBox} aria-hidden="true">
@@ -79,6 +81,15 @@ export function PRDetail(props: Props) {
     () => props.prNumber,
   );
   const threads = resolved(comments);
+  const conversation = createQuery(() => conversationOptions(props.owner, props.repo, props.prNumber));
+  const conversationThreads = resolved(conversation);
+  const visibleTabs = () => tabs.filter((tab) => tab !== "conversation" || !!conversationThreads()?.length);
+
+  createEffect(() => {
+    if (props.tab === "conversation" && conversationThreads()?.length === 0) {
+      props.onTabChange("description");
+    }
+  });
 
   createEffect(() => {
     preloadMarkdownImages(detailData()?.pr.Body);
@@ -270,16 +281,21 @@ export function PRDetail(props: Props) {
     prefetch.diff(props.owner, props.repo, props.prNumber);
   };
 
+  const prefetchConversation = () => {
+    prefetch.conversation(props.owner, props.repo, props.prNumber);
+  };
+
   return (
     <div class="pr-detail" classList={{ "diff-fullscreen": diffFullscreen() }}>
       <div class="pr-tabs">
         <div class="pr-tabs-main">
-          <For each={tabs}>
+          <For each={visibleTabs()}>
             {(tab) => (
               <button
                 class={`pr-tab ${props.tab === tab ? "active" : ""}`}
                 onClick={() => props.onTabChange(tab)}
-                onMouseEnter={tab === "files" ? prefetchFiles : undefined}
+                onMouseEnter={tab === "files" ? prefetchFiles : tab === "conversation" ? prefetchConversation : undefined}
+                onFocus={tab === "files" ? prefetchFiles : tab === "conversation" ? prefetchConversation : undefined}
               >
                 {tab}
               </button>
@@ -374,6 +390,10 @@ export function PRDetail(props: Props) {
                 </Show>
               </div>
             </div>
+          </Show>
+
+          <Show when={props.tab === "conversation"}>
+            <Conversation owner={props.owner} repo={props.repo} prNumber={props.prNumber} />
           </Show>
 
           <Show when={filesMounted()}>
