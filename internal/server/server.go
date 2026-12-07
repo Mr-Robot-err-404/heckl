@@ -527,16 +527,28 @@ func (s *Server) handleAsset(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	req, err := http.NewRequestWithContext(r.Context(), "GET", raw, nil)
+	method := http.MethodGet
+	if r.Method == http.MethodHead {
+		method = http.MethodHead
+	}
+	req, err := http.NewRequestWithContext(r.Context(), method, raw, nil)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
 
 	req.Header.Set("Authorization", "Bearer "+s.gh.Token())
+	for _, header := range []string{"Range", "If-Range"} {
+		if value := r.Header.Get(header); value != "" {
+			req.Header.Set(header, value)
+		}
+	}
 
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
+		if errors.Is(r.Context().Err(), context.Canceled) {
+			return
+		}
 		slog.Error("asset proxy: fetch failed", "url", raw, "err", err)
 		http.Error(w, err.Error(), http.StatusBadGateway)
 		return
@@ -544,15 +556,24 @@ func (s *Server) handleAsset(w http.ResponseWriter, r *http.Request) {
 	defer resp.Body.Close()
 
 	if resp.StatusCode >= 400 {
+		if resp.StatusCode == http.StatusRequestedRangeNotSatisfiable {
+			w.Header().Set("Content-Range", resp.Header.Get("Content-Range"))
+		}
 		slog.Error("asset proxy: upstream error", "url", raw, "status", resp.StatusCode)
 		http.Error(w, fmt.Sprintf("github: %d", resp.StatusCode), resp.StatusCode)
 		return
 	}
 
-	if ct := resp.Header.Get("Content-Type"); ct != "" {
-		w.Header().Set("Content-Type", ct)
+	for _, header := range []string{"Content-Type", "Content-Length", "Content-Range", "Accept-Ranges", "ETag", "Last-Modified"} {
+		if value := resp.Header.Get(header); value != "" {
+			w.Header().Set(header, value)
+		}
 	}
 	w.Header().Set("Cache-Control", "private, max-age=3600")
+	w.WriteHeader(resp.StatusCode)
+	if r.Method == http.MethodHead {
+		return
+	}
 	io.Copy(w, resp.Body)
 }
 

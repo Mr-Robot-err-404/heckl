@@ -1025,6 +1025,7 @@ button.topbar-config:hover { background: none; color: var(--text); }
 .markdown th { background: var(--surface0); color: var(--text); font-weight: 600; }
 .markdown tr:nth-child(even) td { background: var(--mantle); }
 .markdown img { max-width: 100%; height: auto; border-radius: 4px; margin: 8px 0; }
+.markdown video { display: block; max-width: 100%; max-height: 70vh; border-radius: 4px; margin: 8px 0; }
 
 .markdown-img-skeleton {
   width: 100%;

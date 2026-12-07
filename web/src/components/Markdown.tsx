@@ -11,11 +11,60 @@ type Props = {
 }
 
 DOMPurify.addHook("afterSanitizeAttributes", (node) => {
-  if (node.tagName === "IMG") {
+  if (["IMG", "VIDEO", "SOURCE"].includes(node.tagName)) {
     const src = node.getAttribute("src")
     if (src) node.setAttribute("src", assetSrc(src))
   }
 })
+
+const videoTypes = new Map<string, Promise<boolean>>()
+
+function githubAttachment(url: URL): boolean {
+  return (url.hostname === "github.com" && url.pathname.startsWith("/user-attachments/assets/")) ||
+    ["user-images.githubusercontent.com", "private-user-images.githubusercontent.com"].includes(url.hostname)
+}
+
+function hydrateVideos(root: HTMLElement) {
+  for (const link of root.querySelectorAll<HTMLAnchorElement>("a[href]")) {
+    const url = new URL(link.href)
+    if (url.protocol !== "https:" || !githubAttachment(url)) continue
+    const paragraph = link.parentElement
+    if (paragraph?.tagName !== "P" || paragraph.textContent?.trim() !== link.textContent?.trim() || paragraph.children.length !== 1) continue
+    const src = assetSrc(url.href)
+    let pending = videoTypes.get(src)
+    if (!pending) {
+      pending = fetch(src, { headers: { Range: "bytes=0-0" } })
+        .then(async response => {
+          const isVideo = response.ok && (response.headers.get("Content-Type") ?? "").startsWith("video/")
+          if (response.status === 206 && response.headers.get("Content-Range")?.startsWith("bytes 0-0/")) {
+            await response.arrayBuffer()
+          } else {
+            await response.body?.cancel()
+          }
+          return isVideo
+        })
+        .catch(() => {
+          videoTypes.delete(src)
+          return false
+        })
+      videoTypes.set(src, pending)
+    }
+    void pending.then(isVideo => {
+      if (!isVideo || !root.contains(link)) return
+      const video = document.createElement("video")
+      video.controls = true
+      video.preload = "metadata"
+      video.playsInline = true
+      video.addEventListener("error", () => {
+        const message = document.createElement("p")
+        message.textContent = `Video playback failed: ${video.error?.message || "the browser could not load or decode this attachment"}. Open the attachment link below to view it on GitHub.`
+        video.replaceWith(message)
+      }, { once: true })
+      video.src = src
+      paragraph.before(video)
+    })
+  }
+}
 
 function adopt(node: HTMLImageElement, from: HTMLImageElement): HTMLImageElement {
   for (const attr of from.attributes) {
@@ -109,6 +158,7 @@ export function Markdown(props: Props) {
     root.innerHTML = html()
     attachCodeCopyButtons(root)
     hydrateImages(root)
+    hydrateVideos(root)
   })
 
   return <div ref={root} class="markdown" />
