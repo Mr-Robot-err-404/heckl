@@ -334,6 +334,12 @@ The top-bar repo-config modal shows each tracked repo's complete setup Bash,
 Squire notes, last request, and outcome. `GET /api/repo-config` reads SQLite,
 not TOML or external script files. Requests to Squire are the editing interface;
 there is no manual script editor. Saved snippets take effect without a restart.
+Squire activity is returned from the in-memory job with repo config polling:
+snapshot fetching, session startup, file inspection, validation, and saving.
+The modal keeps an activity banner visible while scrolling, then shows a
+persistent completion or failure banner. Saved setup and notes have explicit
+labels; commands changed by a request submitted in that modal are highlighted.
+Activity and saved-state indicators require no additional database columns.
 The same modal can delete a repo after an explicit confirmation. This removes
 the tracked repo and saved setup, cancels its active Squire request, and keeps
 checkout files and review history. The remaining repo list updates immediately.

@@ -288,4 +288,6 @@ export type RepoConfig = {
   status: string
   error: string
   request: string
+  activity: string
+  setupSaved: boolean
 }

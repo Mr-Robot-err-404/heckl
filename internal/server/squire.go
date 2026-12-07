@@ -17,16 +17,17 @@ import (
 )
 
 type squireJob struct {
-	owner   string
-	repo    string
-	request string
-	sha     string
-	files   []string
-	session string
-	ctx     context.Context
-	cancel  context.CancelFunc
-	saved   bool
-	saving  bool
+	owner    string
+	repo     string
+	request  string
+	sha      string
+	files    []string
+	session  string
+	ctx      context.Context
+	cancel   context.CancelFunc
+	saved    bool
+	saving   bool
+	activity string
 }
 
 func (s *Server) handleStartSquire(w http.ResponseWriter, r *http.Request) {
@@ -57,7 +58,7 @@ func (s *Server) handleStartSquire(w http.ResponseWriter, r *http.Request) {
 	}
 	token := hex.EncodeToString(random[:])
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
-	job := &squireJob{owner: owner, repo: repo, request: body.Request, ctx: ctx, cancel: cancel}
+	job := &squireJob{owner: owner, repo: repo, request: body.Request, ctx: ctx, cancel: cancel, activity: "Fetching repository snapshot"}
 	if err := s.store.SquireStatus(r.Context(), owner, repo, "running", "", body.Request); err != nil {
 		cancel()
 		jsonError(w, err.Error(), http.StatusInternalServerError)
@@ -74,6 +75,7 @@ func (s *Server) handleCancelSquire(w http.ResponseWriter, r *http.Request) {
 	defer s.squireMu.Unlock()
 	for _, job := range s.squires {
 		if job.owner == r.PathValue("owner") && job.repo == r.PathValue("repo") {
+			job.activity = "Cancelling request"
 			job.cancel()
 		}
 	}
@@ -132,6 +134,7 @@ func (s *Server) inspectSetup(token string, job *squireJob) error {
 	}
 	s.squireMu.Lock()
 	job.sha, job.files = sha, files
+	job.activity = "Starting OpenCode session"
 	s.squireMu.Unlock()
 	client := s.oc.WithContext(job.ctx)
 	agents, err := client.Agents()
@@ -169,6 +172,7 @@ func (s *Server) inspectSetup(token string, job *squireJob) error {
 	if err := s.store.TrackOpencodeSession(job.ctx, session.ID, job.owner, job.repo, 0, "squire"); err != nil {
 		return err
 	}
+	s.squireActivity(job, "Waiting for the model to inspect the repository")
 	message, err := client.Prompt(session.ID, opencode.PromptRequest{Text: fmt.Sprintf("Manage setup for %s/%s at default-branch commit %s. Request: %s\nRead the existing setup and inspect repository files using your Squire tools. Finish with squire_save. Do not execute setup or modify source files.", job.owner, job.repo, sha, job.request)})
 	if err != nil {
 		return err
@@ -214,6 +218,7 @@ func (s *Server) handleSquireTool(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	switch body.Operation {
 	case "setup":
+		s.squireActivity(job, "Reading saved setup and prerequisites")
 		row, err := s.store.RepoSetup(ctx, owner, repo)
 		if err != nil {
 			jsonError(w, err.Error(), http.StatusInternalServerError)
@@ -221,6 +226,7 @@ func (s *Server) handleSquireTool(w http.ResponseWriter, r *http.Request) {
 		}
 		jsonOK(w, row)
 	case "files":
+		s.squireActivity(job, "Inspecting repository file list")
 		end := min(body.Offset+300, len(files))
 		if body.Offset > len(files) {
 			jsonError(w, "offset exceeds file count", http.StatusBadRequest)
@@ -240,6 +246,7 @@ func (s *Server) handleSquireTool(w http.ResponseWriter, r *http.Request) {
 			jsonError(w, "only tracked non-secret files and .env examples are available", http.StatusForbidden)
 			return
 		}
+		s.squireActivity(job, "Inspecting "+body.File)
 		data, err := s.checkout.FileAt(ctx, owner, repo, sha, "", body.File)
 		if err != nil {
 			jsonError(w, err.Error(), http.StatusInternalServerError)
@@ -252,6 +259,7 @@ func (s *Server) handleSquireTool(w http.ResponseWriter, r *http.Request) {
 		end := min(body.Offset+12000, len(data))
 		jsonOK(w, map[string]any{"content": string(data[body.Offset:end]), "nextOffset": nextSquireOffset(end, len(data))})
 	case "save":
+		s.squireActivity(job, "Checking Bash syntax and saving setup")
 		if strings.TrimSpace(body.Notes) == "" {
 			jsonError(w, "provide a summary and prerequisites", http.StatusBadRequest)
 			return
@@ -274,6 +282,9 @@ func (s *Server) handleSquireTool(w http.ResponseWriter, r *http.Request) {
 		s.squireMu.Lock()
 		job.saving = false
 		job.saved = err == nil
+		if err == nil {
+			job.activity = "Setup saved, finishing request"
+		}
 		s.squireMu.Unlock()
 		if err != nil {
 			jsonError(w, err.Error(), http.StatusInternalServerError)
@@ -282,6 +293,14 @@ func (s *Server) handleSquireTool(w http.ResponseWriter, r *http.Request) {
 		jsonOK(w, map[string]string{"status": "saved"})
 	default:
 		jsonError(w, "unknown operation", http.StatusBadRequest)
+	}
+}
+
+func (s *Server) squireActivity(job *squireJob, activity string) {
+	s.squireMu.Lock()
+	defer s.squireMu.Unlock()
+	if job.ctx.Err() == nil {
+		job.activity = activity
 	}
 }
 

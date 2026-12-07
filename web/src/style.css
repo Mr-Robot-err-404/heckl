@@ -2596,6 +2596,29 @@ button.topbar-prlist:disabled:hover { color: var(--overlay0); }
 .squire-actions button:disabled { opacity: 0.5; cursor: default; }
 .squire-notes { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; line-height: 1.6; }
 
+.squire-status { position: sticky; top: 0; z-index: 1; display: flex; align-items: flex-start; gap: 10px; width: 100%; padding: 14px; border-radius: 6px; background: var(--surface0); }
+.squire-status.working { color: var(--blue); }
+.squire-status.done { color: var(--green); background: color-mix(in srgb, var(--green) 12%, var(--base)); }
+.squire-status.error { color: var(--red); background: color-mix(in srgb, var(--red) 10%, var(--base)); }
+.squire-status strong { display: block; font-size: 13px; }
+.squire-status p { margin-top: 4px; color: var(--subtext0); overflow-wrap: anywhere; }
+.squire-status-mark { display: flex; align-items: center; justify-content: center; flex: 0 0 18px; height: 18px; font-weight: 700; }
+.squire-status-mark svg { width: 18px; height: 18px; }
+.squire-spinner { display: block; width: 14px; height: 14px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: squire-spin 0.8s linear infinite; }
+.squire-section-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.squire-saved-label { display: inline-flex; align-items: center; gap: 4px; color: var(--green); font-size: 11px; font-weight: 600; }
+.squire-saved-label svg { width: 13px; height: 13px; }
+.squire-last-request { width: 100%; }
+.squire-last-request p { margin-top: 6px; overflow-wrap: anywhere; white-space: pre-wrap; }
+.squire-repo-state { display: block; margin-top: 4px; font-size: 10px; }
+.squire-repo-state.running { color: var(--blue); }
+.squire-repo-state.done { color: var(--green); }
+.squire-repo-state.error { color: var(--red); }
+.repo-config-code.is-updated { border-color: var(--green); }
+
+@keyframes squire-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .squire-spinner { animation: none; } }
+
 .repo-config-layout {
   display: grid;
   grid-template-columns: minmax(180px, 240px) minmax(0, 1fr);

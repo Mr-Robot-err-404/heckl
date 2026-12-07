@@ -3,7 +3,7 @@ import { createMutation, useQueryClient } from "@tanstack/solid-query"
 import { api } from "../api"
 import { resolved, useRemoveRepo, useRepoConfig } from "../queries"
 import type { RepoConfig } from "../types"
-import { CloseIcon } from "./icons"
+import { CheckIcon, CloseIcon } from "./icons"
 
 export function RepoConfigModal(props: { initialRepo: string; onClose: () => void }) {
   const config = useRepoConfig()
@@ -14,16 +14,30 @@ export function RepoConfigModal(props: { initialRepo: string; onClose: () => voi
   const remove = useRemoveRepo()
   const [deleting, setDeleting] = createSignal("")
   const [requests, setRequests] = createSignal<Record<string, string>>({})
+  const [previousScripts, setPreviousScripts] = createSignal<Record<string, string>>({})
   const request = () => requests()[current()?.repo ?? ""] ?? ""
   const running = () => current()?.status === "running"
   const ask = createMutation(() => ({
     mutationFn: (input: { repo: string; text: string }) => api.repos.askSquire(input.repo, input.text),
-    onSuccess: () => client.invalidateQueries({ queryKey: ["repo-config"] }),
+    onMutate: (input) => {
+      const script = rows()?.find((row) => row.repo === input.repo)?.setupCommand
+      if (script !== undefined) setPreviousScripts((previous) => ({ ...previous, [input.repo]: script }))
+    },
+    onSuccess: (_, input) => {
+      setRequests((previous) => ({ ...previous, [input.repo]: "" }))
+      return client.invalidateQueries({ queryKey: ["repo-config"] })
+    },
   }))
   const cancel = createMutation(() => ({
     mutationFn: (repo: string) => api.repos.cancelSquire(repo),
     onSuccess: () => client.invalidateQueries({ queryKey: ["repo-config"] }),
   }))
+  const starting = () => ask.isPending && ask.variables?.repo === current()?.repo
+  const saved = () => !starting() && current()?.setupSaved
+  const updated = () => {
+    const row = current()
+    return !!row && saved() && previousScripts()[row.repo] !== undefined && previousScripts()[row.repo] !== row.setupCommand
+  }
 
   return (
     <div class="modal-backdrop" onClick={props.onClose}>
@@ -43,23 +57,37 @@ export function RepoConfigModal(props: { initialRepo: string; onClose: () => voi
                   {(row) => (
                     <button class="repo-config-item" disabled={remove.isPending} classList={{ active: current()?.repo === row.repo }} aria-current={current()?.repo === row.repo ? "true" : undefined} onClick={() => { setSelected(row.repo); setDeleting(""); remove.reset() }}>
                       {row.repo}
+                      <Show when={row.status}><span class="squire-repo-state" classList={{ running: row.status === "running", done: row.status === "done", error: row.status === "error" }}>{row.status === "running" ? "working" : row.status === "done" ? "done" : "failed"}</span></Show>
                     </button>
                   )}
                 </For>
               </nav>
               <section class="repo-config-content">
                 <h3>{current()?.repo}</h3>
-                <Show when={current()?.status}><p class="muted" role="status">Squire: {current()?.status === "running" ? "inspecting repository and preparing setup" : current()?.status === "done" ? "finished" : "request failed"}</p></Show>
-                <span class="review-panel-title">setup command</span>
+                <Show when={current()?.status || starting()}>
+                  <div class="squire-status" classList={{ working: running() || starting(), done: !starting() && current()?.status === "done", error: !starting() && current()?.status === "error" }} role="status" aria-live="polite" aria-atomic="true">
+                    <span class="squire-status-mark" aria-hidden="true">
+                      <Show when={running() || starting()} fallback={current()?.status === "done" ? <CheckIcon /> : "!"}><span class="squire-spinner" /></Show>
+                    </span>
+                    <div>
+                      <strong>{starting() ? "Starting Squire" : running() ? saved() ? "Setup saved, finishing up" : "Squire is working" : current()?.status === "done" ? "Squire finished" : "Squire request failed"}</strong>
+                      <p>{starting() ? "Sending your request..." : running() ? current()?.activity || "Inspecting repository and preparing setup" : current()?.status === "done" ? updated() ? "Setup command updated and notes saved. Your request is complete." : "Setup and notes saved. Your request is complete." : "See the error below for details."}</p>
+                    </div>
+                  </div>
+                </Show>
+                <div class="squire-section-heading">
+                  <span class="review-panel-title">setup command</span>
+                  <Show when={saved()}><span class="squire-saved-label"><CheckIcon />{updated() ? "updated" : "saved"}</span></Show>
+                </div>
                 <Show when={current()?.setupCommand.trim()} fallback={<p class="muted">no setup command configured - tmux opens without preparing dependencies</p>}>
-                  <pre class="repo-config-code" tabindex="0"><code>{current()?.setupCommand}</code></pre>
+                  <pre class="repo-config-code" classList={{ "is-updated": updated() }} tabindex="0"><code>{current()?.setupCommand}</code></pre>
                 </Show>
                 <Show when={current()?.notes}>
-                  <span class="review-panel-title">Squire notes</span>
+                  <div class="squire-section-heading"><span class="review-panel-title">Squire notes</span><Show when={saved()}><span class="squire-saved-label"><CheckIcon />saved</span></Show></div>
                   <pre class="squire-notes">{current()?.notes}</pre>
                 </Show>
-                <Show when={current()?.request}>
-                  <p class="muted">last request: {current()?.request}</p>
+                <Show when={current()?.request || starting()}>
+                  <div class="squire-last-request"><span class="review-panel-title">{running() || starting() ? "current request" : current()?.status === "done" ? "completed request" : "last request"}</span><p>{starting() ? ask.variables?.text : current()?.request}</p></div>
                 </Show>
                 <Show when={current()?.error}>
                   <div class="review-error">{current()?.error}</div>
