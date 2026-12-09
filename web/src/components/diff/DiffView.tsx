@@ -74,6 +74,11 @@ export function DiffView(props: Props) {
   let selectedFile: string | null = null
   let fileIds: string[] = []
   let highlightSeen = highlightVersion()
+  let renderedPatch: string | undefined
+  let renderedPR = ""
+  let appliedFocus: ConcernTarget | null = null
+  let appliedFileFocus: FileTarget | null = null
+  let activePR = ""
 
   const diff = useDiff(
     () => props.owner,
@@ -179,9 +184,9 @@ export function DiffView(props: Props) {
   }
 
   createEffect(() => {
-    props.owner
-    props.repo
-    props.prNumber
+    const pr = `${props.owner}/${props.repo}/${props.prNumber}`
+    if (pr === activePR) return
+    activePR = pr
     untrack(() => {
       setRendered(false)
       closeSearch()
@@ -201,6 +206,12 @@ export function DiffView(props: Props) {
     const shiki = untrack(() => theme().shiki)
     const annotations = untrack(notes)
     if (!patch) return
+    const pr = `${props.owner}/${props.repo}/${props.prNumber}`
+    if (renderedPatch === patch && renderedPR === pr) return
+    const scrollTop = renderedPR === pr ? host.scrollTop : 0
+    const scrollLeft = renderedPR === pr ? host.scrollLeft : 0
+    renderedPatch = patch
+    renderedPR = pr
 
     const files = parsePatchFiles(
       patch,
@@ -256,6 +267,8 @@ export function DiffView(props: Props) {
     setParsedFiles(files)
     view.setup(host)
     view.setItems(items)
+    host.scrollTop = scrollTop
+    host.scrollLeft = scrollLeft
     setRendered(true)
   }))
 
@@ -290,10 +303,11 @@ export function DiffView(props: Props) {
   createEffect(() => {
     const target = props.focus
     const v = view
-    if (!patchData() || !target || !v) return
+    if (!rendered() || !target || !v || target === appliedFocus) return
 
     const item = v.getItem(target.file)
     if (!item) return
+    appliedFocus = target
     if (item.collapsed) {
       v.updateItem({ ...item, collapsed: false })
     }
@@ -318,10 +332,11 @@ export function DiffView(props: Props) {
   createEffect(() => {
     const target = props.fileFocus
     const v = view
-    if (!patchData() || !target || !v) return
+    if (!rendered() || !target || !v || target === appliedFileFocus) return
 
     const item = v.getItem(target.file)
     if (!item) return
+    appliedFileFocus = target
     if (item.collapsed) {
       v.updateItem({ ...item, collapsed: false })
     }

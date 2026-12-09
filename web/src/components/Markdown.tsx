@@ -155,10 +155,17 @@ export function Markdown(props: Props) {
   })
 
   createEffect(() => {
+    const scroll = root.closest<HTMLElement>(".pr-description")
+    const top = scroll?.scrollTop ?? 0
+    const left = scroll?.scrollLeft ?? 0
     root.innerHTML = html()
     attachCodeCopyButtons(root)
     hydrateImages(root)
     hydrateVideos(root)
+    if (scroll) {
+      scroll.scrollTop = top
+      scroll.scrollLeft = left
+    }
   })
 
   return <div ref={root} class="markdown" />

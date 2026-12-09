@@ -756,6 +756,7 @@ button.topbar-config:hover { background: none; color: var(--text); }
 }
 
 .pr-description { flex: 1; min-height: 0; overflow-y: auto; }
+.pr-description.hidden { display: none; }
 
 .pr-description-body {
   padding: var(--gutter) var(--gutter) 28px;

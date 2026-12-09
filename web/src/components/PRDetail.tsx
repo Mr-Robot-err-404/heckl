@@ -375,13 +375,12 @@ export function PRDetail(props: Props) {
 
       <div class="review-layout">
         <div class="review-diff pr-tab-content">
-          <Show when={props.tab === "description"}>
-            <div class="pr-description">
+            <div class="pr-description" classList={{ hidden: props.tab !== "description" }}>
               <div class="pr-description-body">
-                <Show when={detailData()} keyed>
+                <Show when={detailData()}>
                   {(d) => (
-                    <Show when={d.pr.Body} fallback={<span class="muted">no description</span>}>
-                      <Markdown content={d.pr.Body} />
+                    <Show when={d().pr.Body} fallback={<span class="muted">no description</span>}>
+                      <Markdown content={d().pr.Body} />
                     </Show>
                   )}
                 </Show>
@@ -390,7 +389,6 @@ export function PRDetail(props: Props) {
                 </Show>
               </div>
             </div>
-          </Show>
 
           <Show when={props.tab === "conversation"}>
             <Conversation owner={props.owner} repo={props.repo} prNumber={props.prNumber} />
