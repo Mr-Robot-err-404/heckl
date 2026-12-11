@@ -224,7 +224,7 @@ export function DiffView(props: Props) {
       annotations: annotations.get(fileDiff.name) ?? [],
     }))
 
-    view?.cleanUp()
+    const previousView = view
     selectedFile = null
     searchSelection = null
     selectionBeforeSearch = null
@@ -267,6 +267,7 @@ export function DiffView(props: Props) {
     setParsedFiles(files)
     view.setup(host)
     view.setItems(items)
+    previousView?.cleanUp()
     host.scrollTop = scrollTop
     host.scrollLeft = scrollLeft
     setRendered(true)

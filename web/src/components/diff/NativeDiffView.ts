@@ -17,6 +17,23 @@ type Options<T> = FileDiffOptions<T> & {
   onSelectedLinesChange?: (selection: Selection) => void
 }
 
+class StableFileDiff<T> extends FileDiff<T> {
+  constructor(options: FileDiffOptions<T>, private viewport: HTMLElement) {
+    super(options)
+  }
+
+  override render(props: Parameters<FileDiff<T>["render"]>[0]): boolean {
+    const top = this.viewport.scrollTop
+    const left = this.viewport.scrollLeft
+    try {
+      return super.render(props)
+    } finally {
+      this.viewport.scrollTop = top
+      this.viewport.scrollLeft = left
+    }
+  }
+}
+
 export class NativeDiffView<T> {
   private host!: HTMLElement
   private files = new Map<string, { item: DiffItem<T>; instance: FileDiff<T>; element: HTMLElement }>()
@@ -33,13 +50,13 @@ export class NativeDiffView<T> {
       const element = document.createElement("diffs-container")
       element.style.display = "block"
       this.host.append(element)
-      const instance = new FileDiff<T>({
+      const instance = new StableFileDiff<T>({
         ...this.options,
         onLineSelected: (range) => {
           this.setSelectedLines(range ? { id: item.id, range } : null, { notify: false })
           this.options.onSelectedLinesChange?.(this.selection)
         },
-      })
+      }, this.host)
       this.files.set(item.id, { item, instance, element })
       instance.render({ fileContainer: element, fileDiff: item.fileDiff, lineAnnotations: item.annotations })
     }
