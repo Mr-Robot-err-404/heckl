@@ -1,8 +1,9 @@
-import { createSignal, For, Show } from "solid-js";
+import { createSignal, For, onCleanup, Show } from "solid-js";
+import { copyText, COPIED_MS } from "../clipboard";
 import { agentLabel, fileName, formatMs, type ReviewState } from "../review";
 import type { RankedConcern, ReviewAgent } from "../types";
 import { AgentPicker } from "./AgentPicker";
-import { BotIcon, ChevronIcon, DetailsIcon, PlayIcon, RerunIcon, StopIcon } from "./icons";
+import { BotIcon, CheckIcon, ChevronIcon, ClipboardIcon, DetailsIcon, PlayIcon, RerunIcon, StopIcon } from "./icons";
 
 type Props = {
   state: ReviewState;
@@ -27,9 +28,47 @@ export function ReviewPanel(props: Props) {
     ...(s().review()?.agents ?? []).map((agent) => agent.name),
     ...s().concerns().map((concern) => concern.agent),
   ])];
+  const [copied, setCopied] = createSignal(false);
+  let copiedTimer: ReturnType<typeof setTimeout> | undefined;
+  onCleanup(() => clearTimeout(copiedTimer));
+  const completedAgents = () => agentNames().filter((name) => {
+    const agent = s().review()?.agents.find((item) => item.name === name);
+    return !agent || agent.status === "done";
+  });
+  const copyFeedback = async () => {
+    const text = completedAgents().map((name) => {
+      const agent = s().review()?.agents.find((item) => item.name === name);
+      const concerns = s().concerns().filter((concern) => concern.agent === name);
+      return [
+        `## ${agentLabel(name)}`,
+        agent?.summary,
+        ...concerns.map((concern) => [
+          `### [${concern.severity}] ${concern.title}`,
+          `${concern.file}${concern.line != null ? `:${concern.line}` : ""}${concern.side ? ` (${concern.side})` : ""}`,
+          concern.body,
+        ].join("\n\n")),
+        concerns.length === 0 ? "No concerns." : "",
+      ].filter(Boolean).join("\n\n");
+    }).join("\n\n");
+    if (!(await copyText(text))) return;
+    setCopied(true);
+    clearTimeout(copiedTimer);
+    copiedTimer = setTimeout(() => setCopied(false), COPIED_MS);
+  };
 
   return (
     <>
+      <Show when={!s().busy() && completedAgents().length > 0}>
+        <section class="review-panel">
+          <div class="review-panel-head">
+            <span class="review-panel-title">agent review</span>
+            <button class="agent-rerun" title={copied() ? "copied" : "copy all agent feedback"}
+              aria-label={copied() ? "copied" : "copy all agent feedback"} onClick={copyFeedback}>
+              <Show when={copied()} fallback={<ClipboardIcon />}><CheckIcon /></Show>
+            </button>
+          </div>
+        </section>
+      </Show>
       <Show when={!s().review() || s().busy() || s().error() || (s().synced() && !s().connected())}>
         <section class="review-panel">
           <Show when={!s().review()}>
